@@ -1,0 +1,4 @@
+name: valoric-ship
+description: Production-ready B2B SaaS launch — the grilled spec set that bridges from demo to shippable product. Every contract, type boundary, and edge case is nailed down.
+depends_on:
+  - valoric-launch

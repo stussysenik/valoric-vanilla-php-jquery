@@ -1,5 +1,52 @@
 {
   "version": "1.0",
+  "recipes": [
+    {
+      "id": "bistro-signal",
+      "name": "Bistro Signal",
+      "archetype": "restaurant",
+      "tags": ["restaurant", "food", "dining", "warm"],
+      "description": "A warm, inviting single-page composition for restaurants and cafes. Leads with imagery, showcases the menu, and makes a reservation the obvious next step.",
+      "palette": "earth",
+      "preview_url": null
+    },
+    {
+      "id": "shop-front",
+      "name": "Shop Front",
+      "archetype": "shop",
+      "tags": ["shop", "retail", "ecommerce", "professional"],
+      "description": "A clean, conversion-focused layout for retail stores and product showcases. Balances brand proof with product features and customer trust.",
+      "palette": "ocean",
+      "preview_url": null
+    },
+    {
+      "id": "studio-reel",
+      "name": "Studio Reel",
+      "archetype": "portfolio",
+      "tags": ["portfolio", "creative", "minimal", "design"],
+      "description": "A minimal, spacious composition for creatives and studios. Leads with the work and removes everything that distracts from it.",
+      "palette": "mono",
+      "preview_url": null
+    },
+    {
+      "id": "service-launch",
+      "name": "Service Launch",
+      "archetype": "service",
+      "tags": ["service", "agency", "saas", "b2b"],
+      "description": "A structured, trust-building composition for service businesses and SaaS. Leads with capability, proves value, and closes with clear pricing.",
+      "palette": "ocean",
+      "preview_url": null
+    },
+    {
+      "id": "product-pulse",
+      "name": "Product Pulse",
+      "archetype": "landing",
+      "tags": ["saas", "startup", "launch", "playful"],
+      "description": "A playful, energetic composition for product launches and startups. Leads with energy, proves social validation, and drives sign-ups.",
+      "palette": "sunset",
+      "preview_url": null
+    }
+  ],
   "lexicon": {
     "business": {
       "type": "string",
