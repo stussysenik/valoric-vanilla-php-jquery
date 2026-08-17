@@ -1,0 +1,18 @@
+{
+    "name": "valoric-studio",
+    "version": "1.0.0",
+    "description": "Valoric B2B Web Builder — deterministic site generation engine",
+    "private": true,
+    "scripts": {
+        "lint": "eslint public/assets/",
+        "lint-fix": "eslint public/assets/ --fix",
+        "format": "prettier --write \"public/assets/**/*.{css,js}\"",
+        "format-check": "prettier --check \"public/assets/**/*.{css,js}\""
+    },
+    "devDependencies": {
+        "eslint": "^8.57.0",
+        "eslint-config-airbnb-base": "^15.0.0",
+        "eslint-plugin-import": "^2.29.0",
+        "prettier": "^3.2.0"
+    }
+}

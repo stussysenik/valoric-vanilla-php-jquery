@@ -1,60 +1,174 @@
-/* b2b/public/assets/style.css — Minimal custom styles. Tachyons does 95% of the work. */
+/* Valoric Studio — minimal custom styles. Tachyons handles 95%. */
+
+:root {
+    --accent: #5c7cff;
+    --accent-dark: #4a66d9;
+    --accent-glow: #7d9aff;
+}
 
 .aspect-ratio {
-  position: relative;
-  height: 0;
-  overflow: hidden;
+    position: relative;
+    height: 0;
+    overflow: hidden;
 }
 .aspect-ratio--1x1 {
-  padding-bottom: 100%;
+    padding-bottom: 100%;
 }
-.aspect-ratio > div,
-.aspect-ratio > span {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
+
+/* Accent utility */
+.bg-accent {
+    background-color: var(--accent);
+}
+.border-accent {
+    border-color: var(--accent);
+}
+.accent-glow {
+    color: var(--accent-glow);
+}
+
+/* Hero */
+.hero-gradient {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 40%, #0f3460 100%);
+    position: relative;
+    overflow: hidden;
+}
+.hero-gradient::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -20%;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(92, 124, 255, 0.15) 0%, transparent 70%);
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+/* Feature cards */
+.feature-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.feature-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+}
+.feature-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-glow) 100%);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 1px;
+}
+
+/* Pricing */
+.pricing-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.pricing-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+}
+.popular-badge {
+    position: absolute;
+    top: -12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--accent);
+    color: white;
+    padding: 4px 16px;
+    border-radius: 20px;
+    letter-spacing: 1px;
+}
+
+/* How it works */
+.step-circle {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1);
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Trial banner */
+.trial-banner {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
+    color: white;
+}
+.trial-banner a {
+    color: white;
+    text-decoration: underline;
+}
+
+/* Editor preview */
+.editor-preview {
+    position: relative;
+}
+
+/* CTA button hover */
+#btn-cta-trial:hover,
+#btn-cta-bottom:hover {
+    background-color: var(--accent-dark) !important;
+    border-color: var(--accent-dark) !important;
 }
 
 /* Preview iframe transition */
 #preview {
-  transition: opacity 0.15s ease;
+    transition: opacity 0.15s ease;
 }
 #preview.loading {
-  opacity: 0.5;
+    opacity: 0.5;
 }
 
 /* Status strip */
 #status {
-  min-height: 1.2em;
+    min-height: 1.2em;
 }
 #status.error {
-  color: #e53935;
+    color: #e53935;
 }
 #status.success {
-  color: #43a047;
+    color: #43a047;
 }
 #status.loading {
-  color: #5c7cff;
+    color: #5c7cff;
 }
 
 /* Smooth panel transitions */
 #params-panel {
-  transition: opacity 0.2s ease;
+    transition: opacity 0.2s ease;
 }
 #params-panel.dn {
-  opacity: 0;
+    opacity: 0;
 }
 #params-panel.db {
-  opacity: 1;
+    opacity: 1;
 }
 
-/* Custom scrollbar for thin panels */
+/* Custom scrollbar */
 aside::-webkit-scrollbar {
-  width: 4px;
+    width: 4px;
 }
 aside::-webkit-scrollbar-thumb {
-  background: #d4d4d9;
-  border-radius: 2px;
+    background: #d4d4d9;
+    border-radius: 2px;
+}
+
+/* Fixed overlay */
+.fixed.inset-0 {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+}
+.z-50 {
+    z-index: 50;
 }

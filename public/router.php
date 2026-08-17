@@ -1,4 +1,5 @@
 <?php
+
 // b2b/public/router.php — Router script for PHP built-in server. Routes API calls correctly.
 
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);

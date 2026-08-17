@@ -1,0 +1,8 @@
+vendor/
+node_modules/
+*.sqlite
+*.sqlite-journal
+.env
+.phpunit.cache/
+*.log
+.DS_Store

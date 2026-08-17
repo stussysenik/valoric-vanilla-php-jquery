@@ -1,0 +1,36 @@
+{
+    "env": {
+        "browser": true,
+        "es2021": true,
+        "jquery": true
+    },
+    "extends": ["airbnb-base"],
+    "parserOptions": {
+        "ecmaVersion": "latest",
+        "sourceType": "script"
+    },
+    "rules": {
+        "no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
+        "no-console": "off",
+        "func-names": "off",
+        "no-param-reassign": ["error", { "props": false }],
+        "prefer-const": "off",
+        "no-var": "off",
+        "prefer-arrow-callback": "off",
+        "arrow-body-style": "off",
+        "object-shorthand": "off",
+        "prefer-template": "off",
+        "operator-linebreak": "off",
+        "object-curly-spacing": "off",
+        "no-use-before-define": "off",
+        "strict": "off",
+        "wrap-iife": "off",
+        "vars-on-top": "off",
+        "no-restricted-globals": "off",
+        "no-alert": "off",
+        "indent": ["error", 4],
+        "quotes": ["error", "single"],
+        "semi": ["error", "always"],
+        "comma-dangle": ["error", "never"]
+    }
+}
