@@ -1,17 +1,25 @@
-FROM php:8.4-cli-alpine
+FROM php:8.4-fpm-alpine
 
-# Install SQLite extension and required tools
+# Install nginx, SQLite, Node.js, and required tools
 RUN apk add --no-cache \
+    nginx \
     sqlite \
     sqlite-dev \
     nodejs \
     npm \
     git \
     unzip \
-    curl
+    curl \
+    supervisor
 
 # Install PHP SQLite extension
 RUN docker-php-ext-install pdo_sqlite
+
+# Configure nginx
+RUN mkdir -p /run/nginx /app/data /var/log/supervisor
+COPY docker/nginx.conf /etc/nginx/nginx.conf
+COPY docker/php.ini /usr/local/etc/php/conf.d/valoric.ini
+COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
 # Set working directory
 WORKDIR /app
@@ -34,8 +42,8 @@ RUN mkdir -p /app/data && chmod 777 /app/data
 EXPOSE 8080
 
 # Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD curl -f http://localhost:8080/ || exit 1
 
-# Start the PHP built-in server
-CMD ["php", "-S", "0.0.0.0:8080", "-t", "public", "public/router.php"]
+# Start supervisord (manages nginx + php-fpm)
+CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
