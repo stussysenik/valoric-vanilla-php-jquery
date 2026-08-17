@@ -1,0 +1,11 @@
+[phases.setup]
+nixPkgs = ['php84', 'php84Extensions.sqlite3', 'nodejs', 'npm']
+
+[phases.install]
+cmds = ['composer install --no-dev --optimize-autoloader', 'npm ci']
+
+[phases.build]
+cmds = ['npm run build:css']
+
+[start]
+cmd = 'php -S 0.0.0.0:$PORT -t public public/router.php'

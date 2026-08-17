@@ -1,0 +1,14 @@
+services:
+  valoric:
+    build: .
+    ports:
+      - "8033:8080"
+    volumes:
+      - valoric-data:/app/data
+    environment:
+      - APP_ENV=production
+      - APP_SECRET=${APP_SECRET:-changeme-in-production}
+    restart: unless-stopped
+
+volumes:
+  valoric-data:
