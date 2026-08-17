@@ -1,11 +1,59 @@
-/* Valoric Studio — minimal custom styles. Tachyons handles 95%. */
+/* Valoric Studio — Design System & Component Library
+   Adheres to DESIGN.md tokens and pragmatic indie-hacker/artisan aesthetics */
 
 :root {
-    --accent: #5c7cff;
-    --accent-dark: #4a66d9;
-    --accent-glow: #7d9aff;
+    --color-brand: oklch(62% 0.16 255);
+    --color-brand-hover: oklch(56% 0.18 255);
+    --color-ink: oklch(24% 0.03 255);
+    --color-muted: oklch(52% 0.03 255);
+    --color-canvas: #f8fafc;
+    --color-surface: #f1f5f9;
+    --color-success: oklch(68% 0.14 145);
+    --color-danger: oklch(60% 0.16 25);
+    --space-unit: 8px;
+    --radius-control: 8px;
+    --radius-pill: 9999px;
+
+    --accent: #4f46e5;
+    --accent-dark: #4338ca;
+    --accent-glow: #6366f1;
+    --card-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.06), 0 4px 6px -2px rgba(0, 0, 0, 0.02);
+    --card-hover-shadow: 0 20px 35px -8px rgba(0, 0, 0, 0.1), 0 8px 12px -3px rgba(0, 0, 0, 0.04);
+    --modal-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 
+body {
+    background-color: var(--color-canvas, #f8fafc);
+    color: var(--color-ink, #0f172a);
+    font-family: -apple-system, BlinkMacSystemFont, 'Geist', 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+/* Nav header glassmorphism */
+#topnav {
+    background-color: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+.brand-icon {
+    width: 28px;
+    height: 28px;
+    background: linear-gradient(135deg, #0f172a 0%, #334155 100%);
+    color: #ffffff;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 15px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+}
+
+/* Aspect utilities */
 .aspect-ratio {
     position: relative;
     height: 0;
@@ -15,7 +63,7 @@
     padding-bottom: 100%;
 }
 
-/* Accent utility */
+/* Accent utilities */
 .bg-accent {
     background-color: var(--accent);
 }
@@ -25,54 +73,65 @@
 .accent-glow {
     color: var(--accent-glow);
 }
+.bg-canvas {
+    background-color: var(--color-canvas);
+}
+.bg-surface {
+    background-color: var(--color-surface);
+}
 
 /* Hero */
 .hero-gradient {
-    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 40%, #0f3460 100%);
+    background: linear-gradient(135deg, #121826 0%, #1a2238 50%, #0f274a 100%);
     position: relative;
     overflow: hidden;
 }
 .hero-gradient::before {
     content: '';
     position: absolute;
-    top: -50%;
-    right: -20%;
-    width: 600px;
-    height: 600px;
-    background: radial-gradient(circle, rgba(92, 124, 255, 0.15) 0%, transparent 70%);
+    top: -40%;
+    right: -15%;
+    width: 650px;
+    height: 650px;
+    background: radial-gradient(circle, rgba(92, 124, 255, 0.18) 0%, transparent 70%);
     border-radius: 50%;
     pointer-events: none;
 }
 
 /* Feature cards */
 .feature-card {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition:
+        transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+        box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    background: #ffffff;
 }
 .feature-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    transform: translateY(-3px);
+    box-shadow: var(--card-shadow);
 }
 .feature-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-control);
     background: linear-gradient(135deg, var(--accent) 0%, var(--accent-glow) 100%);
     color: white;
     display: flex;
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    font-size: 14px;
-    letter-spacing: 1px;
+    font-size: 13px;
+    letter-spacing: 0.5px;
 }
 
 /* Pricing */
 .pricing-card {
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition:
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
 }
 .pricing-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    transform: translateY(-3px);
+    box-shadow: var(--card-shadow);
 }
 .popular-badge {
     position: absolute;
@@ -81,18 +140,20 @@
     transform: translateX(-50%);
     background: var(--accent);
     color: white;
-    padding: 4px 16px;
-    border-radius: 20px;
-    letter-spacing: 1px;
+    padding: 3px 14px;
+    border-radius: var(--radius-pill);
+    letter-spacing: 0.5px;
+    font-size: 11px;
+    box-shadow: 0 4px 10px rgba(92, 124, 255, 0.3);
 }
 
 /* How it works */
 .step-circle {
-    width: 56px;
-    height: 56px;
+    width: 52px;
+    height: 52px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.1);
-    border: 2px solid rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.12);
+    border: 1.5px solid rgba(255, 255, 255, 0.25);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -115,9 +176,11 @@
 
 /* CTA button hover */
 #btn-cta-trial:hover,
-#btn-cta-bottom:hover {
+#btn-cta-bottom:hover,
+.btn-primary:hover {
     background-color: var(--accent-dark) !important;
     border-color: var(--accent-dark) !important;
+    transform: translateY(-1px);
 }
 
 /* Preview iframe transition */
@@ -131,6 +194,8 @@
 /* Status strip */
 #status {
     min-height: 1.2em;
+    font-size: 0.85rem;
+    font-weight: 500;
 }
 #status.error {
     color: #e53935;
@@ -171,4 +236,236 @@ aside::-webkit-scrollbar-thumb {
 }
 .z-50 {
     z-index: 50;
+}
+
+/* ==========================================================================
+   Valoric Design System Modals & Overlays
+   ========================================================================== */
+
+.valoric-modal-backdrop {
+    background-color: rgba(15, 23, 42, 0.68);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    transition: opacity 0.2s ease;
+}
+
+/* Critical display rule: when .dn is present, hide completely */
+.valoric-modal-backdrop.dn {
+    display: none !important;
+}
+
+/* When not .dn, ensure it centers properly */
+.valoric-modal-backdrop:not(.dn) {
+    display: flex !important;
+}
+
+.valoric-modal-card {
+    border-radius: 14px;
+    max-width: 480px;
+    width: 90%;
+    margin: auto;
+    box-shadow: var(--modal-shadow);
+    border: 1px solid rgba(229, 231, 235, 0.8);
+    animation: valoricModalSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes valoricModalSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.valoric-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    background: rgba(92, 124, 255, 0.1);
+    border-radius: var(--radius-pill);
+}
+
+/* Cookie banner */
+.cookie-banner {
+    box-shadow: 0 -4px 15px rgba(0, 0, 0, 0.08);
+    animation: cookieSlideUp 0.3s ease;
+}
+.cookie-banner.dn {
+    display: none !important;
+}
+.cookie-banner:not(.dn) {
+    display: flex !important;
+}
+
+@keyframes cookieSlideUp {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+
+/* Keyboard hint styling (Linear / Notion craft standard) */
+.valoric-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--color-muted);
+    background: var(--color-surface);
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 4px;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+}
+
+/* Command Palette */
+.valoric-cmd-card {
+    max-width: 580px;
+    border-radius: 12px;
+}
+
+.cmd-group-title {
+    padding: 6px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-muted);
+    background: var(--color-canvas);
+}
+
+.cmd-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.1s ease;
+    border-left: 2px solid transparent;
+}
+
+.cmd-item:hover,
+.cmd-item.selected {
+    background: rgba(92, 124, 255, 0.08);
+    border-left-color: var(--accent);
+}
+
+/* Toast Notification */
+.valoric-toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    border-radius: 8px;
+    animation: toastFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2);
+}
+
+@keyframes toastFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Viewport Switcher & Frame Container */
+.viewport-bar {
+    background: #ffffff;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    padding: 6px 12px;
+}
+
+.viewport-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    color: var(--color-muted);
+}
+
+.viewport-btn:hover {
+    background: var(--color-surface);
+    color: var(--color-ink);
+}
+
+.viewport-btn.active {
+    background: var(--color-surface);
+    color: var(--color-ink);
+    border-color: rgba(0, 0, 0, 0.1);
+    font-weight: 600;
+}
+
+.preview-canvas {
+    transition:
+        width 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+        box-shadow 0.25s ease;
+}
+
+.preview-canvas.device-tablet {
+    width: 768px !important;
+    height: 95% !important;
+    margin: 16px auto;
+    border-radius: 12px;
+    box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.25);
+    border: 8px solid #1f2937;
+    overflow: hidden;
+}
+
+.preview-canvas.device-mobile {
+    width: 375px !important;
+    height: 95% !important;
+    margin: 16px auto;
+    border-radius: 20px;
+    box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.25);
+    border: 10px solid #1f2937;
+    overflow: hidden;
+}
+
+/* Section Toggle Pills */
+.section-pill,
+.recipe-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    border-radius: var(--radius-pill);
+    border: 1px solid #d4d4d9;
+    background: #ffffff;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.12s ease;
+    margin: 3px;
+}
+
+.section-pill:hover,
+.recipe-pill:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.section-pill.active {
+    background: rgba(92, 124, 255, 0.12);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
 }

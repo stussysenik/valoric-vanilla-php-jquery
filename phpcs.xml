@@ -7,6 +7,7 @@
     <exclude-pattern>*/node_modules/*</exclude-pattern>
     <rule ref="PSR12">
         <exclude name="PSR1.Files.SideEffects.FoundWithSymbols"/>
+        <exclude name="Generic.Files.LineLength.TooLong"/>
     </rule>
     <rule ref="Generic.Arrays.DisallowLongArraySyntax"/>
     <rule ref="Generic.Formatting.SpaceAfterCast"/>

@@ -4,15 +4,25 @@
     "description": "Valoric B2B Web Builder — deterministic site generation engine",
     "private": true,
     "scripts": {
+        "build:css": "unocss \"public/**/*.{php,html,js}\" -o public/assets/uno.css",
         "lint": "eslint public/assets/",
         "lint-fix": "eslint public/assets/ --fix",
         "format": "prettier --write \"public/assets/**/*.{css,js}\"",
-        "format-check": "prettier --check \"public/assets/**/*.{css,js}\""
+        "format-check": "prettier --check \"public/assets/**/*.{css,js}\"",
+        "test": "vitest run",
+        "test:ui": "vitest run tests/ui"
     },
     "devDependencies": {
+        "@unocss/cli": "^66.7.5",
+        "@unocss/preset-attributify": "^66.7.5",
+        "@unocss/preset-icons": "^66.7.5",
+        "@unocss/preset-uno": "^66.7.5",
         "eslint": "^8.57.0",
         "eslint-config-airbnb-base": "^15.0.0",
         "eslint-plugin-import": "^2.29.0",
-        "prettier": "^3.2.0"
+        "jsdom": "^30.0.1",
+        "prettier": "^3.2.0",
+        "unocss": "^66.7.5",
+        "vitest": "^4.1.10"
     }
 }

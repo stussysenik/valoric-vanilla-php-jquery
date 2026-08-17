@@ -93,10 +93,86 @@ class Database
         $db->exec('CREATE INDEX IF NOT EXISTS idx_workspaces_owner ON workspaces(owner_id)');
         $db->exec('CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)');
         $db->exec('CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at)');
-        $db->exec('CREATE INDEX IF NOT EXISTS idx_rate_limits_key ON rate_limits(key_type, key_value, action, window_start)');
+        $db->exec(
+            'CREATE INDEX IF NOT EXISTS idx_rate_limits_key ON rate_limits(key_type, key_value, action, window_start)'
+        );
+
+        // Phase 4: Publish & Export
+        self::initPhase4Schema($db);
 
         // Backward-compat: projects may have a legacy user_id column
         self::ensureProjectWorkspaceId($db);
+    }
+
+    /**
+     * Phase 4 schema: builds, sites, site_versions.
+     */
+    private static function initPhase4Schema(PDO $db): void
+    {
+        $db->exec('
+            CREATE TABLE IF NOT EXISTS builds (
+                id TEXT PRIMARY KEY,
+                workspace_id INTEGER NOT NULL,
+                project_id INTEGER NOT NULL,
+                triggered_by INTEGER NOT NULL,
+                type TEXT NOT NULL CHECK (type IN ("export", "publish")),
+                status TEXT NOT NULL DEFAULT "pending"
+                                        CHECK (status IN ("pending", "building", "completed", "failed")),
+                storage_key TEXT,
+                error_message TEXT,
+                created_at INTEGER NOT NULL,
+                completed_at INTEGER,
+                FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+                FOREIGN KEY (triggered_by) REFERENCES users(id) ON DELETE CASCADE
+            )
+        ');
+
+        $db->exec('
+            CREATE TABLE IF NOT EXISTS sites (
+                id TEXT PRIMARY KEY,
+                workspace_id INTEGER NOT NULL,
+                project_id INTEGER NOT NULL,
+                subdomain TEXT NOT NULL UNIQUE,
+                custom_domain TEXT UNIQUE,
+                custom_domain_verified INTEGER NOT NULL DEFAULT 0,
+                current_version INTEGER NOT NULL DEFAULT 0,
+                published_by INTEGER NOT NULL,
+                status TEXT NOT NULL DEFAULT "active"
+                                        CHECK (status IN ("active", "suspended", "deleted")),
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE,
+                FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+                FOREIGN KEY (published_by) REFERENCES users(id) ON DELETE CASCADE
+            )
+        ');
+
+        $db->exec('
+            CREATE TABLE IF NOT EXISTS site_versions (
+                id TEXT PRIMARY KEY,
+                site_id TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                build_id TEXT NOT NULL,
+                storage_key TEXT NOT NULL,
+                manifest TEXT NOT NULL,
+                published_by INTEGER NOT NULL,
+                created_at INTEGER NOT NULL,
+                UNIQUE(site_id, version),
+                FOREIGN KEY (site_id) REFERENCES sites(id) ON DELETE CASCADE,
+                FOREIGN KEY (build_id) REFERENCES builds(id) ON DELETE CASCADE,
+                FOREIGN KEY (published_by) REFERENCES users(id) ON DELETE CASCADE
+            )
+        ');
+
+        // Indexes
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_builds_project ON builds(project_id)');
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_builds_workspace ON builds(workspace_id)');
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_builds_status ON builds(status)');
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_sites_workspace ON sites(workspace_id)');
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_sites_project ON sites(project_id)');
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_sites_subdomain ON sites(subdomain)');
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_site_versions_site ON site_versions(site_id)');
     }
 
     /**
@@ -116,7 +192,9 @@ class Database
             }
         }
         if (!$hasWorkspaceId) {
-            $db->exec('ALTER TABLE projects ADD COLUMN workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE');
+            $db->exec(
+                'ALTER TABLE projects ADD COLUMN workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE'
+            );
         }
     }
 }

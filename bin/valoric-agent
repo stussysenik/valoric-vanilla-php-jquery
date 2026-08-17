@@ -1,0 +1,180 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../vendor/autoload.php';
+
+use Valoric\Grammar;
+use Valoric\LayoutEngine;
+use Valoric\SiteGenerator;
+use Valoric\RecipeCatalog;
+use Valoric\DocumentValidator;
+use Valoric\PatchEngine;
+use Valoric\DocumentHistory;
+
+$command = $argv[1] ?? 'help';
+
+switch ($command) {
+    case 'eval':
+        runEvals();
+        break;
+    case 'generate':
+        $prompt = $argv[2] ?? 'A modern B2B SaaS analytics company';
+        $archetype = $argv[3] ?? 'service';
+        runGenerate($prompt, $archetype);
+        break;
+    case 'recipes':
+        runListRecipes();
+        break;
+    case 'validate':
+        $filePath = $argv[2] ?? null;
+        runValidate($filePath);
+        break;
+    case 'help':
+    default:
+        showHelp();
+        break;
+}
+
+function showHelp(): void
+{
+    echo "=======================================================\n";
+    echo " Valoric Agent CLI & Headless Evaluation Engine\n";
+    echo "=======================================================\n\n";
+    echo "Usage: ./bin/valoric-agent <command> [arguments]\n\n";
+    echo "Available commands:\n";
+    echo "  eval                    Run end-to-end agent headless verification\n";
+    echo "  generate <prompt> [arc] Generate site HTML from prompt\n";
+    echo "  recipes                 List all catalog recipes and schemas\n";
+    echo "  validate <file.json>    Validate a Document or Patch JSON payload\n";
+    echo "  help                    Display this documentation\n\n";
+}
+
+function runEvals(): void
+{
+    echo "🔍 Starting Valoric Agent Infrastructure Evaluation...\n\n";
+
+    $grammar = new Grammar();
+    $layout = new LayoutEngine($grammar);
+    $generator = new SiteGenerator($grammar, $layout);
+    $catalog = new RecipeCatalog();
+    $validator = new DocumentValidator();
+    $patchEngine = new PatchEngine();
+
+    $passed = 0;
+    $total = 0;
+
+    // Check 1: Catalog Recipes Available
+    $total++;
+    $recipes = $catalog->list();
+    if (count($recipes) >= 5) {
+        echo "  [PASS] Recipe catalog integrity: " . count($recipes) . " recipes loaded\n";
+        $passed++;
+    } else {
+        echo "  [FAIL] Recipe catalog contains less than 5 recipes\n";
+    }
+
+    // Check 2: Deterministic Generation for all 5 Archetypes
+    $archetypes = ['restaurant', 'shop', 'portfolio', 'service', 'landing'];
+    foreach ($archetypes as $arch) {
+        $total++;
+        $params = $grammar->applyDefaults([
+            'business' => ucfirst($arch) . ' Demo',
+            'tagline' => 'Built with Valoric Agent Engine',
+        ], $arch);
+        $errors = $grammar->validate($params);
+        $html = $generator->render($params);
+
+        if (empty($errors) && str_contains($html, '<!DOCTYPE html>') && str_contains($html, $params['business'])) {
+            echo "  [PASS] Deterministic archetype renderer: {$arch}\n";
+            $passed++;
+        } else {
+            echo "  [FAIL] Archetype renderer failed: {$arch}\n";
+        }
+    }
+
+    // Check 3: Document Forking and Validation
+    $total++;
+    $forked = $catalog->fork('service-launch');
+    $valResult = $validator->validate($forked);
+    if ($valResult['ok']) {
+        echo "  [PASS] Recipe forking & Document schema validation (service-launch)\n";
+        $passed++;
+    } else {
+        echo "  [FAIL] Document validation failed for forked recipe\n";
+    }
+
+    // Check 4: Patch & Undo Lifecycle
+    $total++;
+    $history = new DocumentHistory($forked);
+    $patchResult = $history->applyPatch([
+        'op' => 'set-theme',
+        'payload' => ['palette' => 'sunset', 'tone' => 'playful'],
+        'reason' => 'Agent theme optimization'
+    ]);
+    $undoResult = $history->undo();
+
+    if ($patchResult['ok'] && $undoResult['ok'] && $history->document()['theme']['palette'] === 'ocean') {
+        echo "  [PASS] Document history & deterministic undo/redo lifecycle\n";
+        $passed++;
+    } else {
+        echo "  [FAIL] Document history undo/redo lifecycle failed\n";
+    }
+
+    echo "\n-------------------------------------------------------\n";
+    echo " Evaluation Result: {$passed}/{$total} assertions passed (" . round(($passed / $total) * 100) . "%)\n";
+    echo " Status: " . ($passed === $total ? "SPOTLESS & READY FOR AUTONOMOUS AGENTS" : "ATTENTION REQUIRED") . "\n";
+    echo "-------------------------------------------------------\n\n";
+
+    if ($passed !== $total) {
+        exit(1);
+    }
+}
+
+function runGenerate(string $prompt, string $archetype): void
+{
+    $grammar = new Grammar();
+    $layout = new LayoutEngine($grammar);
+    $generator = new SiteGenerator($grammar, $layout);
+
+    $params = $grammar->applyDefaults([
+        'business' => 'Auto-Generated Venture',
+        'tagline' => $prompt,
+        'description' => $prompt,
+    ], $archetype);
+
+    $html = $generator->render($params);
+    echo $html;
+}
+
+function runListRecipes(): void
+{
+    $catalog = new RecipeCatalog();
+    $recipes = $catalog->list();
+    echo json_encode(['recipes' => $recipes], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
+}
+
+function runValidate(?string $filePath): void
+{
+    if (!$filePath || !file_exists($filePath)) {
+        echo "Error: File not found: {$filePath}\n";
+        exit(1);
+    }
+    $raw = file_get_contents($filePath);
+    $data = json_decode($raw, true);
+    if (!is_array($data)) {
+        echo "Error: Invalid JSON\n";
+        exit(1);
+    }
+
+    $validator = new DocumentValidator();
+    $result = $validator->validate($data);
+    if ($result['ok']) {
+        echo "Document is VALID.\n";
+    } else {
+        echo "Document is INVALID:\n";
+        print_r($result['errors']);
+        exit(1);
+    }
+}

@@ -2,6 +2,7 @@
 
 (function ($) {
     var params = null;
+    var currentHtml = '';
     var debounceTimer = null;
     var currentUser = null;
 
@@ -11,6 +12,7 @@
     $(function () {
         initNav();
         bindGlobalEvents();
+        initCommandPalette();
         bindEditorEvents();
         route();
     });
@@ -40,9 +42,14 @@
         var $nav = $('#nav-links');
         $nav.empty();
 
+        var cmdBtn =
+            '<button id="btn-cmd-palette" class="f6 link dim br2 ba b--light-gray ph2 pv1 mr2 bg-white dark-gray flex items-center pointer" title="Open Command Palette (⌘K)">' +
+            '<span class="mr1 f7 gray">Commands</span><kbd class="valoric-kbd">⌘K</kbd></button>';
+
         if (currentUser) {
             $nav.append(
-                '<a href="#/dashboard" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Dashboard</a>' +
+                cmdBtn +
+                    '<a href="#/dashboard" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Dashboard</a>' +
                     '<a href="#/projects" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Projects</a>' +
                     '<a href="#/editor" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Editor</a>' +
                     '<button id="btn-nav-settings" class="f6 link dim br2 ba bw1 ph3 pv1 mr2 bg-white dark-gray">Key</button>' +
@@ -67,12 +74,15 @@
             });
         } else {
             $nav.append(
-                '<a href="#/pricing" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Pricing</a>' +
+                cmdBtn +
+                    '<a href="#/pricing" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Pricing</a>' +
                     '<a href="#/editor" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Editor</a>' +
                     '<a href="#/login" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Login</a>' +
                     '<a href="#/register" class="f6 link dim br2 ba bw1 ph3 pv1 mr2 bg-accent white border-accent">Start Free</a>'
             );
         }
+
+        $('#btn-cmd-palette').on('click', openCommandPalette);
     }
 
     // ── Routing ──────────────────────────────────────────────────────────────
@@ -116,12 +126,17 @@
 
     function renderDashboard() {
         $('#app').html(
-            '<section class="flex-auto overflow-y-auto pa4">' +
+            '<section class="flex-auto overflow-y-auto pa3 pa4-ns">' +
                 '<div class="center mw8">' +
-                '<h1 class="f1 fw6 mb2">Dashboard</h1>' +
-                '<p class="f4 gray mb4">Your generated sites</p>' +
+                '<div class="flex items-center justify-between mb3 flex-wrap">' +
+                '<div>' +
+                '<h1 class="f2 f1-ns fw7 mb1 lh-title dark-gray">Dashboard</h1>' +
+                '<p class="f5 gray mb3 lh-copy">Your generated sites and workspaces</p>' +
+                '</div>' +
+                '<a href="#/editor" class="f6 link dim br2 ba bw1 ph3 pv2 mb3 bg-accent white border-accent pointer fw6 lh-solid">Create New Site</a>' +
+                '</div>' +
                 '<div id="dashboard-list">' +
-                '<p class="f5 gray">Loading...</p>' +
+                '<p class="f5 gray lh-copy">Loading sites...</p>' +
                 '</div>' +
                 '</div></section>'
         );
@@ -134,40 +149,44 @@
             success: function (res) {
                 if (res.error) {
                     $('#dashboard-list').html(
-                        '<p class="f5 red">' + escapeHtml(res.error) + '</p>'
+                        '<p class="f5 red lh-copy">' + escapeHtml(res.error) + '</p>'
                     );
                     return;
                 }
                 if (!res.projects || res.projects.length === 0) {
                     $('#dashboard-list').html(
-                        '<div class="tc pa5 bg-white br3">' +
-                            '<p class="f4 mb3">No sites yet.</p>' +
-                            '<a href="#/editor" class="f5 link dim br2 ba bw1 ph3 pv2 bg-dark-gray white">Create your first site</a>' +
+                        '<div class="tc pa4 pa5-ns bg-white br3 ba b--light-gray">' +
+                            '<h2 class="f3 fw6 dark-gray mb2 lh-title">No sites created yet</h2>' +
+                            '<p class="f5 gray mb4 lh-copy measure center">Generate your first multi-section website with deterministic styles and live preview.</p>' +
+                            '<a href="#/editor" class="f5 link dim br-pill ph4 pv2 bg-accent white border-accent fw6 lh-solid">Create your first site</a>' +
                             '</div>'
                     );
                     return;
                 }
-                var html = '<div class="flex flex-wrap">';
+                var html = '<div class="flex flex-wrap nl2 nr2">';
                 res.projects.forEach(function (p) {
                     html +=
-                        '<div class="w-100 w-33-l ph2 mb3">' +
-                        '<div class="bg-white pa3 br3 ba b--light-gray">' +
-                        '<h3 class="f4 fw6 mb2">' +
+                        '<div class="w-100 w-50-m w-33-l ph2 mb3">' +
+                        '<div class="bg-white pa3 pa4-ns br3 ba b--light-gray h-100 flex flex-column justify-between shadow-hover">' +
+                        '<div>' +
+                        '<h3 class="f4 fw6 mb2 lh-title dark-gray truncate">' +
                         escapeHtml(p.name) +
                         '</h3>' +
-                        '<p class="f6 gray mb2">Updated: ' +
+                        '<p class="f6 gray mb3 lh-copy">Updated: ' +
                         escapeHtml(p.updated_at || p.created_at) +
                         '</p>' +
+                        '</div>' +
+                        '<div class="pt2">' +
                         '<a href="#/editor?id=' +
                         p.id +
-                        '" class="f6 link dim br2 ba bw1 ph2 pv1 dark-gray">Edit</a>' +
-                        '</div></div>';
+                        '" class="f6 link dim br2 ba bw1 ph3 pv1 dark-gray bg-white dib fw6 lh-solid">Open in Editor</a>' +
+                        '</div></div></div>';
                 });
                 html += '</div>';
                 $('#dashboard-list').html(html);
             },
             error: function () {
-                $('#dashboard-list').html('<p class="f5 red">Failed to load sites.</p>');
+                $('#dashboard-list').html('<p class="f5 red lh-copy">Failed to load sites.</p>');
             }
         });
     }
@@ -175,142 +194,142 @@
     function renderLanding() {
         $('#app').html(
             '<div class="overflow-y-auto flex-auto">' +
-                '<section class="hero-gradient white tc pa5 pt6-l pb6-l">' +
+                '<section class="hero-gradient white tc pa4 pa5-ns pt5-ns pb5-ns">' +
                 '<div class="center mw8">' +
-                '<p class="f6 fw6 tracked mb3 accent-glow">AI-POWERED WEB BUILDER FOR BUSINESS</p>' +
-                '<h1 class="f-6 f-headline-l fw7 lh-title mb4">Build a professional website in seconds</h1>' +
-                '<p class="f3 f-subheadline-l mw7 center mb5 o-90">Describe your business. Valoric generates a polished, multi-section site — no code, no designer, no friction.</p>' +
+                '<p class="f7 f6-ns fw7 tracked-mega mb3 accent-glow lh-title">AI-POWERED WEB BUILDER FOR BUSINESS</p>' +
+                '<h1 class="f2 f1-m f-headline-l fw7 lh-title tracked-tight mb3 mb4-ns measure-wide center">Build a professional website in seconds</h1>' +
+                '<p class="f4 f3-ns mw7 center mb4 mb5-ns o-90 lh-copy measure">Describe your business. Valoric generates a polished, multi-section site — no code, no designer, no friction.</p>' +
                 '<div class="flex flex-wrap justify-center mb4">' +
-                '<button id="btn-cta-trial" class="f4 link dim br-pill ba bw2 ph4 pv3 mr2 mb2 white bg-accent border-accent">Start Free Trial</button>' +
-                '<a href="#/pricing" class="f4 link dim br-pill ba bw2 ph4 pv3 mb2 white border-white">View Pricing</a>' +
+                '<button id="btn-cta-trial" class="f5 f4-ns link dim br-pill ba bw2 ph4 pv3 mr2 mb2 white bg-accent border-accent pointer fw6 lh-solid">Start Free Trial</button>' +
+                '<a href="#/pricing" class="f5 f4-ns link dim br-pill ba bw2 ph4 pv3 mb2 white border-white fw6 lh-solid">View Pricing</a>' +
                 '</div>' +
-                '<p class="f6 o-70">No credit card required. 3 free generations.</p>' +
+                '<p class="f6 o-70 lh-copy">No credit card required. 3 free generations included.</p>' +
                 '</div></section>' +
-
-                '<section class="bg-near-white pa5 pa6-l tc">' +
+                '<section class="bg-near-white pa4 pa5-ns tc">' +
                 '<div class="center mw8">' +
                 '<div class="flex flex-wrap justify-center">' +
-                '<div class="w-100 w-33-l ph3 mb3"><p class="f2 fw7 black">5</p><p class="f5 gray">Business archetypes</p></div>' +
-                '<div class="w-100 w-33-l ph3 mb3"><p class="f2 fw7 black">10</p><p class="f5 gray">Section types</p></div>' +
-                '<div class="w-100 w-33-l ph3 mb3"><p class="f2 fw7 black">∞</p><p class="f5 gray">Possibilities</p></div>' +
+                '<div class="w-100 w-33-ns ph3 mb3 mb0-ns"><p class="f1 fw7 black ma0 lh-title">5</p><p class="f5 gray mt1 mb0 lh-copy">Business archetypes</p></div>' +
+                '<div class="w-100 w-33-ns ph3 mb3 mb0-ns"><p class="f1 fw7 black ma0 lh-title">10</p><p class="f5 gray mt1 mb0 lh-copy">Section types</p></div>' +
+                '<div class="w-100 w-33-ns ph3 mb0"><p class="f1 fw7 black ma0 lh-title">&infin;</p><p class="f5 gray mt1 mb0 lh-copy">Deterministic variants</p></div>' +
                 '</div></div></section>' +
-
-                '<section class="bg-white pa5 pa6-l">' +
-                '<div class="center mw8 tc mb5">' +
-                '<p class="f6 fw6 tracked gray mb2">FEATURES</p>' +
-                '<h2 class="f2 f1-l fw7 mb3">Everything you need to ship fast</h2>' +
-                '<p class="f4 gray mw6 center">From prompt to production-ready HTML in three steps.</p>' +
+                '<section class="bg-white pa4 pa5-ns">' +
+                '<div class="center mw8 tc mb4 mb5-ns">' +
+                '<p class="f7 f6-ns fw7 tracked gray mb2 lh-title">FEATURES</p>' +
+                '<h2 class="f2 f1-ns fw7 mb3 lh-title dark-gray">Everything you need to ship fast</h2>' +
+                '<p class="f5 f4-ns gray mw6 center lh-copy measure">From natural prompt to production-ready HTML in three deterministic steps.</p>' +
                 '</div>' +
-                '<div class="center mw8 flex flex-wrap">' +
-                '<div class="w-100 w-50-l ph3 mb4">' +
+                '<div class="center mw8 flex flex-wrap nl3 nr3">' +
+                '<div class="w-100 w-50-ns ph3 mb4">' +
                 '<div class="feature-card pa4 br3 ba b--light-gray h-100">' +
                 '<div class="feature-icon mb3">AI</div>' +
-                '<h3 class="f4 fw6 mb2">LLM Generation</h3>' +
-                '<p class="f5 gray">Plug in your OpenAI or Anthropic key for smart, context-aware content. Deterministic fallback works without one.</p>' +
+                '<h3 class="f4 fw6 mb2 lh-title dark-gray">LLM Generation</h3>' +
+                '<p class="f5 gray lh-copy measure">Plug in your OpenAI or Anthropic key for smart, context-aware content. Deterministic fallback works instantly without one.</p>' +
                 '</div></div>' +
-                '<div class="w-100 w-50-l ph3 mb4">' +
+                '<div class="w-100 w-50-ns ph3 mb4">' +
                 '<div class="feature-card pa4 br3 ba b--light-gray h-100">' +
                 '<div class="feature-icon mb3">DE</div>' +
-                '<h3 class="f4 fw6 mb2">Design System</h3>' +
-                '<p class="f5 gray">5 palettes, 4 tones, 3 hero styles — all mapped to a professional visual language. Every site looks intentional.</p>' +
+                '<h3 class="f4 fw6 mb2 lh-title dark-gray">Design System</h3>' +
+                '<p class="f5 gray lh-copy measure">5 palettes, 4 tones, 3 hero styles — all mapped to a professional visual language. Every site looks intentional.</p>' +
                 '</div></div>' +
-                '<div class="w-100 w-50-l ph3 mb4">' +
+                '<div class="w-100 w-50-ns ph3 mb4">' +
                 '<div class="feature-card pa4 br3 ba b--light-gray h-100">' +
                 '<div class="feature-icon mb3">PR</div>' +
-                '<h3 class="f4 fw6 mb2">Live Preview</h3>' +
-                '<p class="f5 gray">Tweak business name, tagline, colors, and CTA — watch the preview update instantly. Export clean HTML anytime.</p>' +
+                '<h3 class="f4 fw6 mb2 lh-title dark-gray">Live Preview &amp; Export</h3>' +
+                '<p class="f5 gray lh-copy measure">Tweak business name, tagline, colors, and CTA — watch the preview update in real time. Export clean HTML anytime.</p>' +
                 '</div></div>' +
-                '<div class="w-100 w-50-l ph3 mb4">' +
+                '<div class="w-100 w-50-ns ph3 mb4">' +
                 '<div class="feature-card pa4 br3 ba b--light-gray h-100">' +
                 '<div class="feature-icon mb3">BL</div>' +
-                '<h3 class="f4 fw6 mb2">Built-in Billing</h3>' +
-                '<p class="f5 gray">Stripe-powered subscriptions with three tiers. Start free, scale to unlimited sites as you grow.</p>' +
+                '<h3 class="f4 fw6 mb2 lh-title dark-gray">Built-in Billing</h3>' +
+                '<p class="f5 gray lh-copy measure">Stripe-powered subscriptions with three tiers. Start free, scale to unlimited client sites as you grow.</p>' +
                 '</div></div>' +
                 '</div></section>' +
-
-                '<section class="bg-near-black white pa5 pa6-l">' +
-                '<div class="center mw8 tc mb5">' +
-                '<p class="f6 fw6 tracked gray mb2">HOW IT WORKS</p>' +
-                '<h2 class="f2 f1-l fw7 mb3">Three steps. That\'s it.</h2>' +
+                '<section class="bg-near-black white pa4 pa5-ns">' +
+                '<div class="center mw8 tc mb4 mb5-ns">' +
+                '<p class="f7 f6-ns fw7 tracked gray mb2 lh-title">HOW IT WORKS</p>' +
+                '<h2 class="f2 f1-ns fw7 mb3 lh-title">Three steps. That\'s it.</h2>' +
                 '</div>' +
-                '<div class="center mw8 flex flex-wrap">' +
-                '<div class="w-100 w-33-l ph3 mb4 tc">' +
+                '<div class="center mw8 flex flex-wrap nl3 nr3">' +
+                '<div class="w-100 w-33-ns ph3 mb4 tc">' +
                 '<div class="step-circle f3 fw7 mb3">1</div>' +
-                '<h3 class="f4 fw6 mb2">Describe</h3>' +
-                '<p class="f5 gray">Pick your business type and write a short prompt — what you do, where, vibe.</p>' +
+                '<h3 class="f4 fw6 mb2 lh-title">Describe</h3>' +
+                '<p class="f5 gray lh-copy measure-narrow center">Pick your business type and write a short prompt — what you do, where, vibe.</p>' +
                 '</div>' +
-                '<div class="w-100 w-33-l ph3 mb4 tc">' +
+                '<div class="w-100 w-33-ns ph3 mb4 tc">' +
                 '<div class="step-circle f3 fw7 mb3">2</div>' +
-                '<h3 class="f4 fw6 mb2">Generate</h3>' +
-                '<p class="f5 gray">Valoric builds a full multi-section site with hero, features, gallery, contact — tailored to your business.</p>' +
+                '<h3 class="f4 fw6 mb2 lh-title">Generate</h3>' +
+                '<p class="f5 gray lh-copy measure-narrow center">Valoric builds a full multi-section site with hero, features, gallery, contact — tailored to your business.</p>' +
                 '</div>' +
-                '<div class="w-100 w-33-l ph3 mb4 tc">' +
+                '<div class="w-100 w-33-ns ph3 mb4 tc">' +
                 '<div class="step-circle f3 fw7 mb3">3</div>' +
-                '<h3 class="f4 fw6 mb2">Ship</h3>' +
-                '<p class="f5 gray">Refine the details, preview live, then export production-ready HTML. Done.</p>' +
+                '<h3 class="f4 fw6 mb2 lh-title">Ship</h3>' +
+                '<p class="f5 gray lh-copy measure-narrow center">Refine the details, preview live, then export production-ready HTML. Done.</p>' +
                 '</div>' +
                 '</div></section>' +
-
-                '<section class="bg-white pa5 pa6-l">' +
-                '<div class="center mw8 tc mb5">' +
-                '<p class="f6 fw6 tracked gray mb2">PRICING</p>' +
-                '<h2 class="f2 f1-l fw7 mb3">Simple, transparent pricing</h2>' +
-                '<p class="f4 gray mw6 center">Start free. Upgrade when you\'re ready.</p>' +
+                '<section class="bg-white pa4 pa5-ns">' +
+                '<div class="center mw8 tc mb4 mb5-ns">' +
+                '<p class="f7 f6-ns fw7 tracked gray mb2 lh-title">PRICING</p>' +
+                '<h2 class="f2 f1-ns fw7 mb3 lh-title dark-gray">Simple, transparent pricing</h2>' +
+                '<p class="f5 f4-ns gray mw6 center lh-copy measure">Start free. Upgrade when you\'re ready to scale.</p>' +
                 '</div>' +
-                '<div class="center mw8 flex flex-wrap justify-center">' +
-                '<div class="w-100 w-33-l ph2 mb4">' +
-                '<div class="pricing-card bg-near-white pa4 br3 ba b--light-gray tc h-100">' +
-                '<h3 class="f3 fw6 mb2">Starter</h3>' +
-                '<p class="f1 fw7 mb1">$9<span class="f5">/mo</span></p>' +
-                '<p class="f6 gray mb4">3 sites</p>' +
-                '<ul class="list pl0 f5 lh-copy mb4 tc">' +
+                '<div class="center mw8 flex flex-wrap justify-center nl2 nr2">' +
+                '<div class="w-100 w-50-m w-33-l ph2 mb4">' +
+                '<div class="pricing-card bg-near-white pa4 br3 ba b--light-gray tc h-100 flex flex-column justify-between">' +
+                '<div>' +
+                '<h3 class="f3 fw6 mb2 lh-title dark-gray">Starter</h3>' +
+                '<p class="f1 fw7 mb1 lh-title dark-gray">$9<span class="f5 gray">/mo</span></p>' +
+                '<p class="f6 gray mb4 lh-copy">3 saved sites</p>' +
+                '<ul class="list pl0 f5 lh-copy mb4 tc gray">' +
                 '<li class="mb2">All section types</li>' +
                 '<li class="mb2">Export HTML</li>' +
-                '<li class="mb2">All palettes & tones</li>' +
+                '<li class="mb2">All palettes &amp; tones</li>' +
                 '</ul>' +
-                '<a href="#/pricing" class="f6 link dim br2 ba bw1 ph3 pv2 dark-gray border-dark-gray">Choose Starter</a>' +
+                '</div>' +
+                '<a href="#/pricing" class="f6 link dim br2 ba bw1 ph3 pv2 dark-gray border-dark-gray fw6 lh-solid">Choose Starter</a>' +
                 '</div></div>' +
-                '<div class="w-100 w-33-l ph2 mb4">' +
-                '<div class="pricing-card bg-white pa4 br3 ba bw2 b--accent tc h-100 relative">' +
-                '<span class="popular-badge f7 fw6">POPULAR</span>' +
-                '<h3 class="f3 fw6 mb2">Pro</h3>' +
-                '<p class="f1 fw7 mb1">$29<span class="f5">/mo</span></p>' +
-                '<p class="f6 gray mb4">25 sites</p>' +
-                '<ul class="list pl0 f5 lh-copy mb4 tc">' +
-                '<li class="mb2">Priority generation</li>' +
-                '<li class="mb2">All palettes & tones</li>' +
-                '<li class="mb2">Save & manage projects</li>' +
+                '<div class="w-100 w-50-m w-33-l ph2 mb4">' +
+                '<div class="pricing-card bg-white pa4 br3 ba bw2 b--accent tc h-100 relative flex flex-column justify-between">' +
+                '<span class="popular-badge f7 fw7">POPULAR</span>' +
+                '<div>' +
+                '<h3 class="f3 fw6 mb2 lh-title dark-gray">Pro</h3>' +
+                '<p class="f1 fw7 mb1 lh-title dark-gray">$29<span class="f5 gray">/mo</span></p>' +
+                '<p class="f6 gray mb4 lh-copy">25 saved sites</p>' +
+                '<ul class="list pl0 f5 lh-copy mb4 tc gray">' +
+                '<li class="mb2">Priority LLM generation</li>' +
+                '<li class="mb2">All palettes &amp; tones</li>' +
+                '<li class="mb2">Save &amp; manage projects</li>' +
                 '</ul>' +
-                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-accent white border-accent btn-subscribe" data-tier="pro">Choose Pro</button>' +
+                '</div>' +
+                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-accent white border-accent pointer fw6 lh-solid btn-subscribe" data-tier="pro">Choose Pro</button>' +
                 '</div></div>' +
-                '<div class="w-100 w-33-l ph2 mb4">' +
-                '<div class="pricing-card bg-near-white pa4 br3 ba b--light-gray tc h-100">' +
-                '<h3 class="f3 fw6 mb2">Agency</h3>' +
-                '<p class="f1 fw7 mb1">$79<span class="f5">/mo</span></p>' +
-                '<p class="f6 gray mb4">Unlimited sites</p>' +
-                '<ul class="list pl0 f5 lh-copy mb4 tc">' +
-                '<li class="mb2">White-label</li>' +
+                '<div class="w-100 w-50-m w-33-l ph2 mb4">' +
+                '<div class="pricing-card bg-near-white pa4 br3 ba b--light-gray tc h-100 flex flex-column justify-between">' +
+                '<div>' +
+                '<h3 class="f3 fw6 mb2 lh-title dark-gray">Agency</h3>' +
+                '<p class="f1 fw7 mb1 lh-title dark-gray">$79<span class="f5 gray">/mo</span></p>' +
+                '<p class="f6 gray mb4 lh-copy">Unlimited sites</p>' +
+                '<ul class="list pl0 f5 lh-copy mb4 tc gray">' +
+                '<li class="mb2">White-label export</li>' +
                 '<li class="mb2">Custom branding</li>' +
                 '<li class="mb2">Priority support</li>' +
                 '</ul>' +
-                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-dark-gray white border-dark-gray btn-subscribe" data-tier="agency">Choose Agency</button>' +
+                '</div>' +
+                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-dark-gray white border-dark-gray pointer fw6 lh-solid btn-subscribe" data-tier="agency">Choose Agency</button>' +
                 '</div></div>' +
                 '</div></section>' +
-
-                '<section class="hero-gradient white pa5 pa6-l tc">' +
-                '<div class="center mw6">' +
-                '<h2 class="f2 f1-l fw7 mb3">Ready to build your site?</h2>' +
-                '<p class="f4 o-90 mb4">No credit card. No commitment. Just results.</p>' +
-                '<button id="btn-cta-bottom" class="f4 link dim br-pill ba bw2 ph4 pv3 white bg-accent border-accent">Start Free Trial</button>' +
+                '<section class="hero-gradient white pa4 pa5-ns tc">' +
+                '<div class="center mw7">' +
+                '<h2 class="f2 f1-ns fw7 mb3 lh-title">Ready to build your site?</h2>' +
+                '<p class="f4 o-90 mb4 lh-copy measure center">No credit card. No commitment. Fast deterministic results in seconds.</p>' +
+                '<button id="btn-cta-bottom" class="f5 f4-ns link dim br-pill ba bw2 ph4 pv3 white bg-accent border-accent pointer fw6 lh-solid">Start Free Trial</button>' +
                 '</div></section>' +
-
                 '<footer class="bg-near-black white pa4 tc">' +
                 '<div class="center mw8">' +
-                '<div class="flex items-center justify-center mb3">' +
+                '<div class="flex items-center justify-center mb2">' +
                 '<span class="f3 fw7">V</span>' +
                 '<span class="f5 fw4 ml1 gray">Valoric Studio</span>' +
                 '</div>' +
-                '<p class="f6 o-60">&copy; 2026 Valoric. All rights reserved.</p>' +
+                '<p class="f6 o-60 lh-copy">&copy; 2026 Valoric. Built for speed and clarity.</p>' +
                 '</div></footer>' +
                 '</div>'
         );
@@ -322,14 +341,17 @@
 
     function renderProjects() {
         $('#app').html(
-            '<section class="flex-auto overflow-y-auto pa4">' +
+            '<section class="flex-auto overflow-y-auto pa3 pa4-ns">' +
                 '<div class="center mw8">' +
-                '<div class="flex items-center justify-between mb4">' +
-                '<h1 class="f2 fw6">Projects</h1>' +
-                '<a href="#/editor" class="f6 link dim br2 ba bw1 ph3 pv2 bg-dark-gray white">New Site</a>' +
+                '<div class="flex items-center justify-between mb3 flex-wrap">' +
+                '<div>' +
+                '<h1 class="f2 f1-ns fw7 mb1 lh-title dark-gray">Projects</h1>' +
+                '<p class="f5 gray mb3 lh-copy">Manage your generated sites</p>' +
                 '</div>' +
-                '<input id="project-search" type="text" class="f6 w-100 pa2 ba br2 b--light-gray mb4" placeholder="Search projects...">' +
-                '<div id="projects-list"><p class="f5 gray">Loading...</p></div>' +
+                '<a href="#/editor" class="f6 link dim br2 ba bw1 ph3 pv2 mb3 bg-accent white border-accent pointer fw6 lh-solid">New Site</a>' +
+                '</div>' +
+                '<input id="project-search" type="text" class="f6 w-100 pa2 ba br2 b--light-gray mb4 lh-copy" placeholder="Search projects by name...">' +
+                '<div id="projects-list"><p class="f5 gray lh-copy">Loading projects...</p></div>' +
                 '</div></section>'
         );
 
@@ -342,14 +364,16 @@
             data: JSON.stringify({ action: 'project-list' }),
             success: function (res) {
                 if (res.error) {
-                    $('#projects-list').html('<p class="f5 red">' + escapeHtml(res.error) + '</p>');
+                    $('#projects-list').html(
+                        '<p class="f5 red lh-copy">' + escapeHtml(res.error) + '</p>'
+                    );
                     return;
                 }
                 allProjects = res.projects || [];
                 renderProjectList(allProjects, allProjects);
             },
             error: function () {
-                $('#projects-list').html('<p class="f5 red">Failed to load.</p>');
+                $('#projects-list').html('<p class="f5 red lh-copy">Failed to load projects.</p>');
             }
         });
 
@@ -358,31 +382,35 @@
             var filtered = allProjects.filter(function (p) {
                 return (p.name || '').toLowerCase().includes(q);
             });
-            renderProjectList(filtered);
+            renderProjectList(filtered, allProjects);
         });
     }
 
     function renderProjectList(projects, store) {
         if (projects.length === 0) {
-            $('#projects-list').html('<p class="f5 gray">No projects found.</p>');
+            $('#projects-list').html(
+                '<p class="f5 gray lh-copy tc pa4 bg-white br3 ba b--light-gray">No matching projects found.</p>'
+            );
             return;
         }
-        var html = '<div class="flex flex-wrap">';
+        var html = '<div class="flex flex-wrap nl2 nr2">';
         projects.forEach(function (p) {
             html +=
-                '<div class="w-100 w-50-l w-33-xl ph2 mb3">' +
-                '<div class="bg-white pa3 br3 ba b--light-gray">' +
-                '<h3 class="f4 fw6 mb2">' +
+                '<div class="w-100 w-50-m w-33-l ph2 mb3">' +
+                '<div class="bg-white pa3 pa4-ns br3 ba b--light-gray h-100 flex flex-column justify-between shadow-hover">' +
+                '<div>' +
+                '<h3 class="f4 fw6 mb2 lh-title dark-gray truncate">' +
                 escapeHtml(p.name) +
                 '</h3>' +
-                '<p class="f6 gray mb2">' +
+                '<p class="f6 gray mb3 lh-copy">' +
                 escapeHtml(p.created_at) +
                 '</p>' +
-                '<div class="flex">' +
+                '</div>' +
+                '<div class="flex pt2">' +
                 '<a href="#/editor?id=' +
                 p.id +
-                '" class="f6 link dim br2 ba bw1 ph2 pv1 mr2 dark-gray">Edit</a>' +
-                '<button class="f6 link dim br2 ba bw1 ph2 pv1 bg-white red btn-delete-project" data-id="' +
+                '" class="f6 link dim br2 ba bw1 ph3 pv1 mr2 dark-gray bg-white dib fw6 lh-solid">Edit</a>' +
+                '<button class="f6 link dim br2 ba bw1 ph3 pv1 bg-white red border-red pointer fw6 lh-solid btn-delete-project" data-id="' +
                 p.id +
                 '">Delete</button>' +
                 '</div></div></div>';
@@ -418,14 +446,51 @@
         var trialLeft = getTrialLeft();
         var trialBanner = currentUser
             ? ''
-            : '<div class="trial-banner f7 fw6 tc pa2 mb3 br2">Free trial: ' + trialLeft + ' generations left &middot; <a href="#/register" class="white">Unlock unlimited</a></div>';
+            : '<div class="trial-banner f7 fw6 tc pa2 mb3 br2 lh-copy">Free trial: ' +
+              trialLeft +
+              ' generations left &middot; <a href="#/register" class="white fw7 underline">Unlock unlimited</a></div>';
+
+        var allSections = [
+            'about',
+            'features',
+            'gallery',
+            'menu',
+            'pricing',
+            'faq',
+            'testimonials',
+            'contact',
+            'team',
+            'hours'
+        ];
+
+        var sectionPillsHtml = allSections
+            .map(function (sec) {
+                return (
+                    '<button type="button" class="section-pill" data-section="' +
+                    sec +
+                    '">' +
+                    sec.charAt(0).toUpperCase() +
+                    sec.slice(1) +
+                    '</button>'
+                );
+            })
+            .join('');
 
         $('#app').html(
-            '<aside class="w-30-l w-35-m bg-white br b--light-gray overflow-y-auto pa3">' +
+            '<aside class="w-100 w-40-m w-30-l bg-white br-ns bb bb-0-ns b--light-gray overflow-y-auto pa3 pa4-ns flex-shrink-0">' +
                 trialBanner +
                 '<div class="mb3">' +
-                '<label class="f6 fw6 db mb1">Business Type</label>' +
-                '<select id="input-archetype" class="f6 w-100 pa2 ba br2 b--light-gray bg-white">' +
+                '<label class="f7 fw6 db mb1 lh-title gray" style="text-transform: uppercase; letter-spacing: 0.05em;">Curated Presets</label>' +
+                '<div class="flex flex-wrap nl1 nr1">' +
+                '<button type="button" class="recipe-pill" data-recipe="service-launch">Service / SaaS</button>' +
+                '<button type="button" class="recipe-pill" data-recipe="studio-reel">Studio Reel</button>' +
+                '<button type="button" class="recipe-pill" data-recipe="product-pulse">Product Pulse</button>' +
+                '<button type="button" class="recipe-pill" data-recipe="shop-front">Shop Front</button>' +
+                '<button type="button" class="recipe-pill" data-recipe="bistro-signal">Bistro Signal</button>' +
+                '</div></div>' +
+                '<div class="mb3">' +
+                '<label class="f6 fw6 db mb1 lh-title dark-gray" for="input-archetype">Business Type</label>' +
+                '<select id="input-archetype" class="f6 w-100 pa2 ba br2 b--light-gray bg-white dark-gray lh-copy">' +
                 '<option value="restaurant">Restaurant / Cafe</option>' +
                 '<option value="shop">Shop / Store</option>' +
                 '<option value="portfolio">Portfolio / Creative</option>' +
@@ -433,56 +498,85 @@
                 '<option value="landing">Landing Page / SaaS</option>' +
                 '</select></div>' +
                 '<div class="mb3">' +
-                '<label class="f6 fw6 db mb1">Describe Your Business</label>' +
-                '<textarea id="input-prompt" class="f6 w-100 pa2 ba br2 b--light-gray" rows="4" placeholder="A cozy Italian restaurant in Brooklyn...">' + (currentUser ? '' : 'A modern SaaS startup that helps teams collaborate') + '</textarea>' +
+                '<label class="f6 fw6 db mb1 lh-title dark-gray" for="input-prompt">Describe Your Business</label>' +
+                '<textarea id="input-prompt" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy dark-gray" rows="3" placeholder="A cozy Italian restaurant in Brooklyn...">' +
+                (currentUser ? '' : 'A modern SaaS startup that helps teams collaborate') +
+                '</textarea>' +
                 '</div>' +
-                '<button id="btn-generate" class="f6 w-100 link dim br2 ba bw1 ph3 pv2 mb3 bg-accent white border-accent">Generate Site</button>' +
+                '<button id="btn-generate" class="f6 w-100 link dim br2 ba bw1 ph3 pv2 mb3 bg-accent white border-accent pointer fw6 lh-solid flex items-center justify-center">' +
+                '<span class="mr2">Generate Site</span><kbd class="valoric-kbd" style="background: rgba(255,255,255,0.25); color: #fff; border: 0;">⌘↵</kbd>' +
+                '</button>' +
                 '<div class="flex mb3">' +
-                '<button id="btn-save-project" class="f6 w-50 link dim br2 ba bw1 ph3 pv2 mr1 bg-white dark-gray">' + (currentUser ? 'Save' : 'Save <span class="f7">(sign up)</span>') + '</button>' +
-                '<button id="btn-export" class="f6 w-50 link dim br2 ba bw1 ph3 pv2 ml1 bg-white dark-gray">Export</button>' +
+                '<button id="btn-save-project" class="f6 w-50 link dim br2 ba bw1 ph3 pv2 mr1 bg-white dark-gray pointer fw6 lh-solid">' +
+                (currentUser
+                    ? 'Save <span class="f7 gray">(⌘S)</span>'
+                    : 'Save <span class="f7 gray">(free)</span>') +
+                '</button>' +
+                '<button id="btn-export" class="f6 w-50 link dim br2 ba bw1 ph3 pv2 ml1 bg-white dark-gray pointer fw6 lh-solid">Export</button>' +
                 '</div>' +
                 '<div class="bb b--light-gray mb3"></div>' +
                 '<div id="params-panel" class="dn">' +
-                '<h3 class="f6 fw6 mb2">Parameters</h3>' +
-                '<div class="mb2"><label class="f7 fw6 db mb1">Business Name</label>' +
-                '<input type="text" id="param-business" class="f7 w-100 pa1 ba br2 b--light-gray"></div>' +
-                '<div class="mb2"><label class="f7 fw6 db mb1">Tagline</label>' +
-                '<input type="text" id="param-tagline" class="f7 w-100 pa1 ba br2 b--light-gray"></div>' +
-                '<div class="mb2"><label class="f7 fw6 db mb1">Palette</label>' +
-                '<select id="param-palette" class="f7 w-100 pa1 ba br2 b--light-gray bg-white">' +
+                '<h3 class="f6 fw6 mb3 lh-title dark-gray">Site Parameters</h3>' +
+                '<div class="mb2"><label class="f7 fw6 db mb1 lh-title dark-gray" for="param-business">Business Name</label>' +
+                '<input type="text" id="param-business" class="f7 w-100 pa2 ba br2 b--light-gray lh-copy"></div>' +
+                '<div class="mb2"><label class="f7 fw6 db mb1 lh-title dark-gray" for="param-tagline">Tagline</label>' +
+                '<input type="text" id="param-tagline" class="f7 w-100 pa2 ba br2 b--light-gray lh-copy"></div>' +
+                '<div class="mb2">' +
+                '<label class="f7 fw6 db mb1 lh-title dark-gray">Active Sections (Click to Toggle)</label>' +
+                '<div id="section-toggles" class="flex flex-wrap nl1 nr1 mb2">' +
+                sectionPillsHtml +
+                '</div></div>' +
+                '<div class="mb2"><label class="f7 fw6 db mb1 lh-title dark-gray" for="param-palette">Palette</label>' +
+                '<select id="param-palette" class="f7 w-100 pa2 ba br2 b--light-gray bg-white lh-copy">' +
                 '<option value="ocean">Ocean</option><option value="forest">Forest</option>' +
-                '<option value="sunset">Sunset</option><option value="mono">Mono</option>' +
+                '<option value="sunset">Sunset</option><option value="mono">Mono (Minimal / Notion-style)</option>' +
                 '<option value="earth">Earth</option></select></div>' +
-                '<div class="mb2"><label class="f7 fw6 db mb1">Tone</label>' +
-                '<select id="param-tone" class="f7 w-100 pa1 ba br2 b--light-gray bg-white">' +
+                '<div class="mb2"><label class="f7 fw6 db mb1 lh-title dark-gray" for="param-tone">Tone</label>' +
+                '<select id="param-tone" class="f7 w-100 pa2 ba br2 b--light-gray bg-white lh-copy">' +
                 '<option value="professional">Professional</option><option value="friendly">Friendly</option>' +
                 '<option value="playful">Playful</option><option value="minimal">Minimal</option></select></div>' +
-                '<div class="mb2"><label class="f7 fw6 db mb1">Hero Style</label>' +
-                '<select id="param-hero" class="f7 w-100 pa1 ba br2 b--light-gray bg-white">' +
+                '<div class="mb2"><label class="f7 fw6 db mb1 lh-title dark-gray" for="param-hero">Hero Style</label>' +
+                '<select id="param-hero" class="f7 w-100 pa2 ba br2 b--light-gray bg-white lh-copy">' +
                 '<option value="gradient">Gradient</option><option value="solid">Solid</option>' +
                 '<option value="image">Image</option></select></div>' +
-                '<div class="mb2"><label class="f7 fw6 db mb1">CTA Text</label>' +
-                '<input type="text" id="param-cta" class="f7 w-100 pa1 ba br2 b--light-gray"></div>' +
-                '<div class="mb2"><label class="f7 fw6 db mb1">Email</label>' +
-                '<input type="email" id="param-email" class="f7 w-100 pa1 ba br2 b--light-gray"></div>' +
-                '<div class="mb2"><label class="f7 fw6 db mb1">Phone</label>' +
-                '<input type="tel" id="param-phone" class="f7 w-100 pa1 ba br2 b--light-gray"></div>' +
-                '<div class="mb2"><label class="f7 fw6 db mb1">Location</label>' +
-                '<input type="text" id="param-location" class="f7 w-100 pa1 ba br2 b--light-gray"></div>' +
-                '<div class="bb b--light-gray mb2 mt3"></div>' +
-                '<label class="f7 fw6 db mb1">Refine</label>' +
-                '<textarea id="input-refine" class="f7 w-100 pa1 ba br2 b--light-gray" rows="2" placeholder="Make it more formal..."></textarea>' +
-                '<button id="btn-refine" class="f6 w-100 link dim br2 ba bw1 ph3 pv1 mt2 bg-white dark-gray">Apply</button>' +
+                '<div class="mb2"><label class="f7 fw6 db mb1 lh-title dark-gray" for="param-cta">CTA Text</label>' +
+                '<input type="text" id="param-cta" class="f7 w-100 pa2 ba br2 b--light-gray lh-copy"></div>' +
+                '<div class="mb2"><label class="f7 fw6 db mb1 lh-title dark-gray" for="param-email">Email</label>' +
+                '<input type="email" id="param-email" class="f7 w-100 pa2 ba br2 b--light-gray lh-copy"></div>' +
+                '<div class="mb2"><label class="f7 fw6 db mb1 lh-title dark-gray" for="param-phone">Phone</label>' +
+                '<input type="tel" id="param-phone" class="f7 w-100 pa2 ba br2 b--light-gray lh-copy"></div>' +
+                '<div class="mb2"><label class="f7 fw6 db mb1 lh-title dark-gray" for="param-location">Location</label>' +
+                '<input type="text" id="param-location" class="f7 w-100 pa2 ba br2 b--light-gray lh-copy"></div>' +
+                '<div class="bb b--light-gray mb3 mt3"></div>' +
+                '<label class="f7 fw6 db mb1 lh-title dark-gray" for="input-refine">Refine with AI</label>' +
+                '<textarea id="input-refine" class="f7 w-100 pa2 ba br2 b--light-gray lh-copy" rows="2" placeholder="Make it more formal..."></textarea>' +
+                '<button id="btn-refine" class="f6 w-100 link dim br2 ba bw1 ph3 pv2 mt2 bg-white dark-gray pointer fw6 lh-solid">Apply Refinement</button>' +
                 '</div>' +
-                '<div id="status" class="f7 gray mt3"></div>' +
+                '<div id="status" class="f6 gray mt3 lh-copy"></div>' +
                 '</aside>' +
-                '<section class="flex-auto bg-light-gray editor-preview">' +
-                '<div id="editor-empty" class="flex items-center justify-center h-100 tc">' +
-                '<div>' +
-                '<p class="f4 gray mb2">Your site preview appears here</p>' +
-                '<p class="f6 o-60">Describe a business and hit Generate</p>' +
+                '<section class="flex-auto bg-near-white editor-preview overflow-hidden flex flex-column">' +
+                '<div class="viewport-bar flex items-center justify-between flex-wrap">' +
+                '<div class="flex items-center">' +
+                '<button type="button" class="viewport-btn active mr1" data-viewport="desktop">Desktop</button>' +
+                '<button type="button" class="viewport-btn mr1" data-viewport="tablet">Tablet (768px)</button>' +
+                '<button type="button" class="viewport-btn" data-viewport="mobile">Mobile (375px)</button>' +
+                '</div>' +
+                '<div class="flex items-center">' +
+                '<button id="btn-copy-html" type="button" class="viewport-btn mr1" title="Copy rendered HTML">Copy HTML</button>' +
+                '<button id="btn-view-source" type="button" class="viewport-btn mr1" title="View Source Code (⌘U)">View Code</button>' +
+                '<span class="valoric-badge" style="background: rgba(34,197,94,0.12); color: #16a34a;">● Synced</span>' +
+                '</div>' +
+                '</div>' +
+                '<div class="flex-auto overflow-auto flex items-center justify-center pa2">' +
+                '<div id="editor-empty" class="flex items-center justify-center h-100 tc pa4">' +
+                '<div class="mw6 center">' +
+                '<p class="f3 fw6 dark-gray mb2 lh-title">Live Site Preview</p>' +
+                '<p class="f5 gray lh-copy measure center">Describe your business or choose a preset to view your live multi-section website.</p>' +
                 '</div></div>' +
-                '<iframe id="preview" class="w-100 h-100 bn bg-white dn"></iframe>' +
+                '<div id="preview-container" class="preview-canvas w-100 h-100 dn">' +
+                '<iframe id="preview" class="w-100 h-100 bn bg-white"></iframe>' +
+                '</div>' +
+                '</div>' +
                 '</section>'
         );
 
@@ -500,16 +594,17 @@
 
     function renderLogin() {
         $('#app').html(
-            '<section class="flex-auto flex items-center justify-center">' +
-                '<div class="bg-white pa4 br3 ba b--light-gray mw4 w-100">' +
-                '<h1 class="f2 fw6 tc mb3">Login</h1>' +
-                '<div id="login-error" class="f6 red mb2 dn"></div>' +
-                '<div class="mb3"><label class="f6 fw6 db mb1">Email</label>' +
-                '<input type="email" id="login-email" class="f6 w-100 pa2 ba br2 b--light-gray"></div>' +
-                '<div class="mb3"><label class="f6 fw6 db mb1">Password</label>' +
-                '<input type="password" id="login-password" class="f6 w-100 pa2 ba br2 b--light-gray"></div>' +
-                '<button id="btn-login" class="f6 w-100 link dim br2 ba bw1 ph3 pv2 bg-dark-gray white">Login</button>' +
-                '<p class="f6 tc mt3">No account? <a href="#/register" class="link dim dark-gray">Register</a></p>' +
+            '<section class="flex-auto flex items-center justify-center pa3 pa4-ns overflow-y-auto">' +
+                '<div class="bg-white pa4 pa5-ns br3 ba b--light-gray mw6 w-100 shadow-5">' +
+                '<h1 class="f2 fw7 tc mb2 lh-title dark-gray">Login</h1>' +
+                '<p class="f6 gray tc mb4 lh-copy">Welcome back to Valoric Studio</p>' +
+                '<div id="login-error" class="f6 red mb3 pa2 bg-washed-red ba b--red br2 dn lh-copy"></div>' +
+                '<div class="mb3"><label class="f6 fw6 db mb1 lh-title dark-gray">Email</label>' +
+                '<input type="email" id="login-email" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy"></div>' +
+                '<div class="mb3"><label class="f6 fw6 db mb1 lh-title dark-gray">Password</label>' +
+                '<input type="password" id="login-password" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy"></div>' +
+                '<button id="btn-login" class="f6 w-100 link dim br2 ba bw1 ph3 pv2 bg-dark-gray white pointer lh-solid fw6">Login</button>' +
+                '<p class="f6 tc mt4 lh-copy gray">No account? <a href="#/register" class="link dim dark-gray fw6 underline">Register free</a></p>' +
                 '</div></section>'
         );
 
@@ -539,16 +634,17 @@
 
     function renderRegister() {
         $('#app').html(
-            '<section class="flex-auto flex items-center justify-center">' +
-                '<div class="bg-white pa4 br3 ba b--light-gray mw4 w-100">' +
-                '<h1 class="f2 fw6 tc mb3">Register</h1>' +
-                '<div id="register-error" class="f6 red mb2 dn"></div>' +
-                '<div class="mb3"><label class="f6 fw6 db mb1">Email</label>' +
-                '<input type="email" id="register-email" class="f6 w-100 pa2 ba br2 b--light-gray"></div>' +
-                '<div class="mb3"><label class="f6 fw6 db mb1">Password</label>' +
-                '<input type="password" id="register-password" class="f6 w-100 pa2 ba br2 b--light-gray"></div>' +
-                '<button id="btn-register" class="f6 w-100 link dim br2 ba bw1 ph3 pv2 bg-dark-gray white">Create Account</button>' +
-                '<p class="f6 tc mt3">Have an account? <a href="#/login" class="link dim dark-gray">Login</a></p>' +
+            '<section class="flex-auto flex items-center justify-center pa3 pa4-ns overflow-y-auto">' +
+                '<div class="bg-white pa4 pa5-ns br3 ba b--light-gray mw6 w-100 shadow-5">' +
+                '<h1 class="f2 fw7 tc mb2 lh-title dark-gray">Create Account</h1>' +
+                '<p class="f6 gray tc mb4 lh-copy">Save your sites and unlock unlimited generations</p>' +
+                '<div id="register-error" class="f6 red mb3 pa2 bg-washed-red ba b--red br2 dn lh-copy"></div>' +
+                '<div class="mb3"><label class="f6 fw6 db mb1 lh-title dark-gray">Email</label>' +
+                '<input type="email" id="register-email" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy"></div>' +
+                '<div class="mb3"><label class="f6 fw6 db mb1 lh-title dark-gray">Password</label>' +
+                '<input type="password" id="register-password" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy" placeholder="At least 8 characters"></div>' +
+                '<button id="btn-register" class="f6 w-100 link dim br2 ba bw1 ph3 pv2 bg-accent white border-accent pointer lh-solid fw6">Create Account</button>' +
+                '<p class="f6 tc mt4 lh-copy gray">Have an account? <a href="#/login" class="link dim dark-gray fw6 underline">Login</a></p>' +
                 '</div></section>'
         );
 
@@ -578,38 +674,49 @@
 
     function renderPricing() {
         $('#app').html(
-            '<section class="flex-auto overflow-y-auto pa4">' +
+            '<section class="flex-auto overflow-y-auto pa3 pa4-ns">' +
                 '<div class="center mw8 tc">' +
-                '<h1 class="f1 fw6 mb2">Pricing</h1>' +
-                '<p class="f4 gray mb5">Simple tiers for every business size</p>' +
+                '<p class="f7 f6-ns fw7 tracked gray mb2 lh-title">TRANSPARENT PLANS</p>' +
+                '<h1 class="f2 f1-ns fw7 mb2 lh-title dark-gray">Pricing Plans</h1>' +
+                '<p class="f5 f4-ns gray mb4 mb5-ns lh-copy measure center">Simple tiers for every business size. Cancel anytime.</p>' +
                 '</div>' +
-                '<div class="center mw8 flex flex-wrap justify-center">' +
-                '<div class="w-100 w-33-l ph2 mb4">' +
-                '<div class="bg-white pa4 br3 ba b--light-gray tc">' +
-                '<h3 class="f3 fw6 mb2">Starter</h3>' +
-                '<p class="f1 fw7 mb3">$9<span class="f5">/mo</span></p>' +
-                '<ul class="list pl0 f5 lh-copy mb4">' +
+                '<div class="center mw8 flex flex-wrap justify-center nl2 nr2">' +
+                '<div class="w-100 w-50-m w-33-l ph2 mb4">' +
+                '<div class="pricing-card bg-near-white pa4 br3 ba b--light-gray tc h-100 flex flex-column justify-between">' +
+                '<div>' +
+                '<h3 class="f3 fw6 mb2 lh-title dark-gray">Starter</h3>' +
+                '<p class="f1 fw7 mb1 lh-title dark-gray">$9<span class="f5 gray">/mo</span></p>' +
+                '<p class="f6 gray mb4 lh-copy">3 saved sites</p>' +
+                '<ul class="list pl0 f5 lh-copy mb4 tc gray">' +
                 '<li class="mb2">3 sites</li><li class="mb2">All section types</li>' +
-                '<li class="mb2">Export HTML</li></ul>' +
-                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-dark-gray white btn-subscribe" data-tier="starter">Choose Starter</button>' +
+                '<li class="mb2">Export HTML</li><li class="mb2">All palettes &amp; tones</li></ul>' +
+                '</div>' +
+                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-white dark-gray pointer fw6 lh-solid btn-subscribe" data-tier="starter">Choose Starter</button>' +
                 '</div></div>' +
-                '<div class="w-100 w-33-l ph2 mb4">' +
-                '<div class="bg-white pa4 br3 ba b--light-gray tc">' +
-                '<h3 class="f3 fw6 mb2">Pro</h3>' +
-                '<p class="f1 fw7 mb3">$29<span class="f5">/mo</span></p>' +
-                '<ul class="list pl0 f5 lh-copy mb4">' +
-                '<li class="mb2">25 sites</li><li class="mb2">Priority generation</li>' +
-                '<li class="mb2">All palettes & tones</li></ul>' +
-                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-dark-gray white btn-subscribe" data-tier="pro">Choose Pro</button>' +
+                '<div class="w-100 w-50-m w-33-l ph2 mb4">' +
+                '<div class="pricing-card bg-white pa4 br3 ba bw2 b--accent tc h-100 relative flex flex-column justify-between">' +
+                '<span class="popular-badge f7 fw7">POPULAR</span>' +
+                '<div>' +
+                '<h3 class="f3 fw6 mb2 lh-title dark-gray">Pro</h3>' +
+                '<p class="f1 fw7 mb1 lh-title dark-gray">$29<span class="f5 gray">/mo</span></p>' +
+                '<p class="f6 gray mb4 lh-copy">25 saved sites</p>' +
+                '<ul class="list pl0 f5 lh-copy mb4 tc gray">' +
+                '<li class="mb2">25 sites</li><li class="mb2">Priority LLM generation</li>' +
+                '<li class="mb2">Save &amp; manage projects</li><li class="mb2">All palettes &amp; tones</li></ul>' +
+                '</div>' +
+                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-accent white border-accent pointer fw6 lh-solid btn-subscribe" data-tier="pro">Choose Pro</button>' +
                 '</div></div>' +
-                '<div class="w-100 w-33-l ph2 mb4">' +
-                '<div class="bg-white pa4 br3 ba b--light-gray tc">' +
-                '<h3 class="f3 fw6 mb2">Agency</h3>' +
-                '<p class="f1 fw7 mb3">$79<span class="f5">/mo</span></p>' +
-                '<ul class="list pl0 f5 lh-copy mb4">' +
-                '<li class="mb2">Unlimited sites</li><li class="mb2">White-label</li>' +
-                '<li class="mb2">Custom branding</li></ul>' +
-                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-dark-gray white btn-subscribe" data-tier="agency">Choose Agency</button>' +
+                '<div class="w-100 w-50-m w-33-l ph2 mb4">' +
+                '<div class="pricing-card bg-near-white pa4 br3 ba b--light-gray tc h-100 flex flex-column justify-between">' +
+                '<div>' +
+                '<h3 class="f3 fw6 mb2 lh-title dark-gray">Agency</h3>' +
+                '<p class="f1 fw7 mb1 lh-title dark-gray">$79<span class="f5 gray">/mo</span></p>' +
+                '<p class="f6 gray mb4 lh-copy">Unlimited saved sites</p>' +
+                '<ul class="list pl0 f5 lh-copy mb4 tc gray">' +
+                '<li class="mb2">Unlimited sites</li><li class="mb2">White-label export</li>' +
+                '<li class="mb2">Custom branding</li><li class="mb2">Priority support</li></ul>' +
+                '</div>' +
+                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-dark-gray white border-dark-gray pointer fw6 lh-solid btn-subscribe" data-tier="agency">Choose Agency</button>' +
                 '</div></div>' +
                 '</div></section>'
         );
@@ -637,15 +744,150 @@
     // ── Editor Events ────────────────────────────────────────────────────────
 
     function bindEditorEvents() {
-        $('#btn-generate').on('click', generateSite);
-        $('#btn-refine').on('click', refineSite);
-        $('#btn-save-project').on('click', saveProject);
-        $('#btn-export').on('click', exportSite);
+        $('#btn-generate').off('click').on('click', generateSite);
+        $('#btn-refine').off('click').on('click', refineSite);
+        $('#btn-save-project').off('click').on('click', saveProject);
+        $('#btn-export').off('click').on('click', exportSite);
+        $('#btn-copy-html').off('click').on('click', copyHtmlToClipboard);
+        $('#btn-view-source').off('click').on('click', openViewSource);
 
-        $('#params-panel').on('change keyup', 'input, select', function () {
-            clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(collectAndRender, 300);
-        });
+        $('.viewport-btn')
+            .off('click')
+            .on('click', function () {
+                $('.viewport-btn').removeClass('active');
+                $(this).addClass('active');
+                var vp = $(this).data('viewport');
+                setViewport(vp);
+            });
+
+        // Quick Recipe presets
+        $('.recipe-pill')
+            .off('click')
+            .on('click', function () {
+                var recipeId = $(this).data('recipe');
+                applyRecipePreset(recipeId);
+            });
+
+        // Section toggle pills
+        $('#section-toggles')
+            .off('click', '.section-pill')
+            .on('click', '.section-pill', function () {
+                var $pill = $(this);
+                var sec = $pill.data('section');
+                if (!params) return;
+
+                var currentSections = params.sections || [];
+                var idx = currentSections.indexOf(sec);
+                if (idx === -1) {
+                    currentSections.push(sec);
+                    $pill.addClass('active');
+                } else {
+                    if (currentSections.length <= 1) {
+                        showToast('At least one section is required.');
+                        return;
+                    }
+                    currentSections.splice(idx, 1);
+                    $pill.removeClass('active');
+                }
+                params.sections = currentSections;
+                collectAndRender();
+            });
+
+        $('#params-panel')
+            .off('change keyup', 'input, select')
+            .on('change keyup', 'input, select', function () {
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(collectAndRender, 300);
+            });
+    }
+
+    function setViewport(vp) {
+        var $pc = $('#preview-container');
+        $pc.removeClass('device-tablet device-mobile');
+        if (vp === 'tablet') {
+            $pc.addClass('device-tablet');
+            showToast('Viewport: Tablet (768px)');
+        } else if (vp === 'mobile') {
+            $pc.addClass('device-mobile');
+            showToast('Viewport: Mobile (375px)');
+        } else {
+            showToast('Viewport: Desktop (100%)');
+        }
+    }
+
+    function applyRecipePreset(recipeId) {
+        var presets = {
+            'service-launch': {
+                archetype: 'service',
+                prompt: 'A modern B2B SaaS platform that automates operational workflows for engineering teams.',
+                business: 'Valoric Systems',
+                tagline: 'Deterministic engineering for fast teams.',
+                palette: 'ocean',
+                tone: 'professional',
+                hero: 'gradient',
+                sections: ['about', 'features', 'pricing', 'faq', 'contact'],
+                cta: 'Start Free Trial'
+            },
+            'studio-reel': {
+                archetype: 'portfolio',
+                prompt: 'An avant-garde editorial design studio crafting bespoke digital artifacts and brand identities.',
+                business: 'Atelier Monochrome',
+                tagline: 'Form follows purpose. Pure editorial precision.',
+                palette: 'mono',
+                tone: 'minimal',
+                hero: 'solid',
+                sections: ['about', 'gallery', 'contact'],
+                cta: 'Explore Portfolio'
+            },
+            'product-pulse': {
+                archetype: 'landing',
+                prompt: 'Next-generation AI devtool for high-velocity software engineering pairs.',
+                business: 'Pulse AI',
+                tagline: 'Ship client-grade code at the speed of thought.',
+                palette: 'sunset',
+                tone: 'playful',
+                hero: 'gradient',
+                sections: ['about', 'features', 'testimonials', 'contact'],
+                cta: 'Get Early Access'
+            },
+            'shop-front': {
+                archetype: 'shop',
+                prompt: 'Curated specialty goods and artisanal leather accessories built to last a lifetime.',
+                business: 'Heritage Goods',
+                tagline: 'Artisan craftsmanship and timeless essentials.',
+                palette: 'earth',
+                tone: 'professional',
+                hero: 'gradient',
+                sections: ['about', 'features', 'gallery', 'testimonials', 'contact'],
+                cta: 'Shop Collection'
+            },
+            'bistro-signal': {
+                archetype: 'restaurant',
+                prompt: 'A warm wood-fired Italian trattoria and natural wine bar in Soho.',
+                business: 'Trattoria Bella',
+                tagline: 'Handmade pasta, wood-fired hearth, natural wine.',
+                palette: 'earth',
+                tone: 'friendly',
+                hero: 'image',
+                sections: ['about', 'menu', 'gallery', 'hours', 'contact'],
+                cta: 'Reserve a Table'
+            }
+        };
+
+        var p = presets[recipeId];
+        if (!p) return;
+
+        $('#input-archetype').val(p.archetype);
+        $('#input-prompt').val(p.prompt);
+        params = { ...p };
+        populateParams(params);
+
+        $('#params-panel').removeClass('dn').addClass('db');
+        $('#editor-empty').addClass('dn');
+        $('#preview-container').removeClass('dn');
+
+        collectAndRender();
+        showToast('Applied Preset: ' + p.business);
     }
 
     function generateSite() {
@@ -663,7 +905,11 @@
                 return;
             }
             consumeTrial();
-            $('.trial-banner').html('Free trial: ' + getTrialLeft() + ' generations left &middot; <a href="#/register" class="white">Unlock unlimited</a>');
+            $('.trial-banner').html(
+                'Free trial: ' +
+                    getTrialLeft() +
+                    ' generations left &middot; <a href="#/register" class="white">Unlock unlimited</a>'
+            );
         }
 
         setStatus('Generating...', 'loading');
@@ -690,8 +936,12 @@
                 populateParams(params);
                 $('#params-panel').removeClass('dn').addClass('db');
                 $('#editor-empty').addClass('dn');
-                $('#preview').removeClass('dn');
-                setStatus('Generated: ' + res.archetype + ' &middot; Live preview ready', 'success');
+                $('#preview-container').removeClass('dn');
+                setStatus(
+                    'Generated: ' + res.archetype + ' &middot; Live preview ready',
+                    'success'
+                );
+                showToast('Site generated successfully!');
             },
             error: function (xhr) {
                 setStatus('Request failed: ' + xhr.status, 'error');
@@ -731,6 +981,7 @@
                 populateParams(params);
                 $('#input-refine').val('');
                 setStatus('Refined.', 'success');
+                showToast('Site refined successfully!');
             },
             error: function () {
                 setStatus('Refinement failed.', 'error');
@@ -773,7 +1024,7 @@
         }
 
         if (!currentUser) {
-            $('#modal-register-prompt').removeClass('dn').addClass('flex');
+            $('#modal-register-prompt').removeClass('dn');
             return;
         }
 
@@ -796,6 +1047,7 @@
                     return;
                 }
                 setStatus('Saved.', 'success');
+                showToast('Project saved to workspace');
                 if (!projectId && res.id) {
                     window.location.hash = '#/editor?id=' + res.id;
                 }
@@ -821,6 +1073,8 @@
                 renderPreview(res.html);
                 populateParams(params);
                 $('#params-panel').removeClass('dn').addClass('db');
+                $('#editor-empty').addClass('dn');
+                $('#preview-container').removeClass('dn');
                 setStatus('Loaded: ' + res.name, 'success');
             },
             error: function () {
@@ -850,44 +1104,380 @@
                 a.click();
                 URL.revokeObjectURL(url);
                 setStatus('Exported.', 'success');
+                showToast('Downloaded HTML export');
             }
         });
     }
 
-    // ── Global Events ────────────────────────────────────────────────────────
+    function copyHtmlToClipboard() {
+        if (!currentHtml) {
+            showToast('Generate a site first!');
+            return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(currentHtml).then(function () {
+                showToast('HTML copied to clipboard!');
+            });
+        } else {
+            var ta = document.createElement('textarea');
+            ta.value = currentHtml;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('HTML copied to clipboard!');
+        }
+    }
 
+    function openViewSource() {
+        if (!currentHtml) {
+            showToast('Generate a site first!');
+            return;
+        }
+        $('#source-code-view').text(currentHtml);
+        $('#modal-view-source').removeClass('dn');
+    }
+
+    // ── Global Events ────────────────────────────────────────────────────────
     function bindGlobalEvents() {
         if (savedKey) $('#setting-key').val(savedKey);
         $('#setting-provider').val(savedProvider);
+
+        // Cookie banner handling
+        if (!localStorage.getItem('valoric_cookie_consent')) {
+            $('#cookie-banner').removeClass('dn');
+        }
+
+        $('#btn-accept-cookies').on('click', function () {
+            localStorage.setItem('valoric_cookie_consent', 'accepted');
+            $('#cookie-banner').addClass('dn');
+        });
 
         $('#btn-save-key').on('click', function () {
             savedKey = $('#setting-key').val().trim();
             savedProvider = $('#setting-provider').val();
             localStorage.setItem('valoric_key', savedKey);
             localStorage.setItem('valoric_provider', savedProvider);
-            $('#modal-settings').addClass('dn').removeClass('flex');
+            $('#modal-settings').addClass('dn');
             setStatus('Key saved locally.', 'success');
+            showToast('API Key saved locally');
         });
 
-        $('#btn-close-modal').on('click', function () {
-            $('#modal-settings').addClass('dn').removeClass('flex');
+        $('#btn-close-modal, #btn-close-settings-x').on('click', function () {
+            $('#modal-settings').addClass('dn');
+        });
+
+        $('#btn-close-source, #btn-close-source-x').on('click', function () {
+            $('#modal-view-source').addClass('dn');
+        });
+
+        $('#btn-copy-source-code').on('click', function () {
+            copyHtmlToClipboard();
         });
 
         $('#btn-dismiss-register').on('click', function () {
-            $('#modal-register-prompt').addClass('dn').removeClass('flex');
+            $('#modal-register-prompt').addClass('dn');
+        });
+
+        // Close on backdrop click
+        $('.valoric-modal-backdrop').on('click', function (e) {
+            if (e.target === this) {
+                $(this).addClass('dn');
+            }
         });
     }
 
     function openSettings() {
-        $('#modal-settings').removeClass('dn').addClass('flex');
+        $('#modal-settings').removeClass('dn');
+    }
+
+    // ── Command Palette (Linear / Ivan Zhao craft standard) ──────────────────
+    var commands = [
+        {
+            group: 'Actions',
+            name: 'Generate Site',
+            shortcut: '⌘↵',
+            icon: '✨',
+            run: function () {
+                window.location.hash = '#/editor';
+                setTimeout(function () {
+                    $('#btn-generate').click();
+                }, 100);
+            }
+        },
+        {
+            group: 'Actions',
+            name: 'Save Project',
+            shortcut: '⌘S',
+            icon: '💾',
+            run: function () {
+                saveProject();
+            }
+        },
+        {
+            group: 'Actions',
+            name: 'Export HTML File',
+            shortcut: '',
+            icon: '⬇️',
+            run: function () {
+                exportSite();
+            }
+        },
+        {
+            group: 'Actions',
+            name: 'Copy HTML to Clipboard',
+            shortcut: '',
+            icon: '📋',
+            run: function () {
+                copyHtmlToClipboard();
+            }
+        },
+        {
+            group: 'Actions',
+            name: 'View HTML Source Code',
+            shortcut: '⌘U',
+            icon: '👁️',
+            run: function () {
+                openViewSource();
+            }
+        },
+        {
+            group: 'Navigation',
+            name: 'Go to Dashboard',
+            shortcut: 'G D',
+            icon: '📊',
+            run: function () {
+                window.location.hash = '#/dashboard';
+            }
+        },
+        {
+            group: 'Navigation',
+            name: 'Go to Projects',
+            shortcut: 'G P',
+            icon: '📁',
+            run: function () {
+                window.location.hash = '#/projects';
+            }
+        },
+        {
+            group: 'Navigation',
+            name: 'Go to Editor',
+            shortcut: 'G E',
+            icon: '✏️',
+            run: function () {
+                window.location.hash = '#/editor';
+            }
+        },
+        {
+            group: 'Navigation',
+            name: 'Go to Pricing',
+            shortcut: 'G $',
+            icon: '💳',
+            run: function () {
+                window.location.hash = '#/pricing';
+            }
+        },
+        {
+            group: 'Viewports',
+            name: 'Switch to Desktop View',
+            shortcut: '100%',
+            icon: '🖥️',
+            run: function () {
+                setViewport('desktop');
+            }
+        },
+        {
+            group: 'Viewports',
+            name: 'Switch to Tablet View (768px)',
+            shortcut: '768px',
+            icon: '📱',
+            run: function () {
+                setViewport('tablet');
+            }
+        },
+        {
+            group: 'Viewports',
+            name: 'Switch to Mobile View (375px)',
+            shortcut: '375px',
+            icon: '📱',
+            run: function () {
+                setViewport('mobile');
+            }
+        },
+        {
+            group: 'Presets',
+            name: 'Preset: Service Launch (B2B SaaS)',
+            shortcut: '',
+            icon: '🚀',
+            run: function () {
+                window.location.hash = '#/editor';
+                setTimeout(function () {
+                    applyRecipePreset('service-launch');
+                }, 100);
+            }
+        },
+        {
+            group: 'Presets',
+            name: 'Preset: Studio Reel (Minimal Editorial)',
+            shortcut: '',
+            icon: '🎨',
+            run: function () {
+                window.location.hash = '#/editor';
+                setTimeout(function () {
+                    applyRecipePreset('studio-reel');
+                }, 100);
+            }
+        },
+        {
+            group: 'Presets',
+            name: 'Preset: Product Pulse (Modern Startup)',
+            shortcut: '',
+            icon: '⚡',
+            run: function () {
+                window.location.hash = '#/editor';
+                setTimeout(function () {
+                    applyRecipePreset('product-pulse');
+                }, 100);
+            }
+        },
+        {
+            group: 'Settings',
+            name: 'Configure AI Provider & API Key',
+            shortcut: '⌘,',
+            icon: '🔑',
+            run: function () {
+                openSettings();
+            }
+        }
+    ];
+
+    var selectedCmdIndex = 0;
+    var filteredCommands = [];
+
+    function initCommandPalette() {
+        $('#cmd-search').on('input', function () {
+            var q = $(this).val().toLowerCase().trim();
+            renderCommandList(q);
+        });
+
+        $('#cmd-search').on('keydown', function (e) {
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                selectedCmdIndex = Math.min(selectedCmdIndex + 1, filteredCommands.length - 1);
+                highlightSelectedCmd();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                selectedCmdIndex = Math.max(selectedCmdIndex - 1, 0);
+                highlightSelectedCmd();
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                if (filteredCommands[selectedCmdIndex]) {
+                    executeCommand(filteredCommands[selectedCmdIndex]);
+                }
+            } else if (e.key === 'Escape') {
+                closeCommandPalette();
+            }
+        });
+
+        $('#cmd-results').on('click', '.cmd-item', function () {
+            var idx = $(this).data('index');
+            if (filteredCommands[idx]) {
+                executeCommand(filteredCommands[idx]);
+            }
+        });
+    }
+
+    function openCommandPalette() {
+        $('#modal-command-palette').removeClass('dn');
+        $('#cmd-search').val('').focus();
+        selectedCmdIndex = 0;
+        renderCommandList('');
+    }
+
+    function closeCommandPalette() {
+        $('#modal-command-palette').addClass('dn');
+    }
+
+    function executeCommand(cmd) {
+        closeCommandPalette();
+        if (typeof cmd.run === 'function') {
+            cmd.run();
+        }
+    }
+
+    function renderCommandList(query) {
+        filteredCommands = commands.filter(function (c) {
+            if (!query) return true;
+            return c.name.toLowerCase().includes(query) || c.group.toLowerCase().includes(query);
+        });
+
+        selectedCmdIndex = 0;
+        var $res = $('#cmd-results');
+        $res.empty();
+
+        if (filteredCommands.length === 0) {
+            $res.html('<p class="f6 gray pa3 tc ma0">No matching commands found.</p>');
+            return;
+        }
+
+        var currentGroup = '';
+        var html = '';
+
+        filteredCommands.forEach(function (c, idx) {
+            if (c.group !== currentGroup) {
+                currentGroup = c.group;
+                html += '<div class="cmd-group-title">' + escapeHtml(currentGroup) + '</div>';
+            }
+            var isSel = idx === selectedCmdIndex ? ' selected' : '';
+            html +=
+                '<div class="cmd-item' +
+                isSel +
+                '" data-index="' +
+                idx +
+                '">' +
+                '<div class="flex items-center">' +
+                '<span class="mr2">' +
+                c.icon +
+                '</span>' +
+                '<span class="fw5 dark-gray">' +
+                escapeHtml(c.name) +
+                '</span>' +
+                '</div>' +
+                (c.shortcut
+                    ? '<kbd class="valoric-kbd">' + escapeHtml(c.shortcut) + '</kbd>'
+                    : '') +
+                '</div>';
+        });
+
+        $res.html(html);
+    }
+
+    function highlightSelectedCmd() {
+        $('#cmd-results .cmd-item').removeClass('selected');
+        $('#cmd-results .cmd-item[data-index="' + selectedCmdIndex + '"]').addClass('selected');
+    }
+
+    // ── Toast System ─────────────────────────────────────────────────────────
+    var toastTimer = null;
+    function showToast(msg, duration) {
+        var $t = $('#valoric-toast');
+        $('#toast-message').text(msg);
+        $t.removeClass('dn');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+            $t.addClass('dn');
+        }, duration || 2200);
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     function renderPreview(html) {
+        currentHtml = html || '';
         var iframe = document.getElementById('preview');
         if (!iframe) return;
         document.getElementById('editor-empty').classList.add('dn');
+        var container = document.getElementById('preview-container');
+        if (container) container.classList.remove('dn');
         iframe.classList.remove('dn');
         iframe.classList.add('loading');
         setTimeout(function () {
@@ -906,6 +1496,16 @@
         $('#param-email').val(p.email || '');
         $('#param-phone').val(p.phone || '');
         $('#param-location').val(p.location || '');
+
+        var activeSections = p.sections || ['about', 'contact'];
+        $('#section-toggles .section-pill').each(function () {
+            var sec = $(this).data('section');
+            if (activeSections.indexOf(sec) !== -1) {
+                $(this).addClass('active');
+            } else {
+                $(this).removeClass('active');
+            }
+        });
     }
 
     function setStatus(msg, type) {
@@ -938,10 +1538,35 @@
         localStorage.setItem('valoric_trial_used', String(used + 1));
     }
 
-    // Keyboard shortcut
+    // Keyboard shortcuts (Linear / Notion ergonomics)
     $(document).on('keydown', function (e) {
+        // ⌘K or Ctrl+K: Command Palette
+        if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+            e.preventDefault();
+            openCommandPalette();
+            return;
+        }
+        // ⌘S or Ctrl+S: Save Project
+        if ((e.metaKey || e.ctrlKey) && (e.key === 's' || e.key === 'S')) {
+            e.preventDefault();
+            saveProject();
+            return;
+        }
+        // ⌘U or Ctrl+U: View HTML Source
+        if ((e.metaKey || e.ctrlKey) && (e.key === 'u' || e.key === 'U')) {
+            e.preventDefault();
+            openViewSource();
+            return;
+        }
+        // ⌘Enter or Ctrl+Enter: Generate Site
         if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+            e.preventDefault();
             $('#btn-generate').click();
+            return;
+        }
+        // Escape: Close all modals & command palette
+        if (e.key === 'Escape') {
+            $('.valoric-modal-backdrop').addClass('dn');
         }
     });
 })(jQuery);
