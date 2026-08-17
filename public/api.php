@@ -6,22 +6,44 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 use Valoric\Auth;
 use Valoric\Billing;
+use Valoric\Csrf;
 use Valoric\Grammar;
 use Valoric\LayoutEngine;
 use Valoric\LlmClient;
 use Valoric\Project;
+use Valoric\RateLimiter;
+use Valoric\Session;
 use Valoric\SiteGenerator;
+use Valoric\Workspace;
 
 header('Content-Type: application/json');
+
+$isHttps = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+
+// ── Security headers ────────────────────────────────────────────────────────
+if ($isHttps) {
+    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+}
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('X-XSS-Protection: 0');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+
+// ── CORS ────────────────────────────────────────────────────────────────────
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type');
+header('Access-Control-Allow-Headers: Content-Type, X-Csrf-Token');
+header('Access-Control-Expose-Headers: X-Csrf-Token, Retry-After');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
 
+// ── Parse input ─────────────────────────────────────────────────────────────
 $input = json_decode(file_get_contents('php://input'), true);
 if (!$input || empty($input['action'])) {
     echo json_encode(['error' => 'Bad request']);
@@ -29,11 +51,85 @@ if (!$input || empty($input['action'])) {
 }
 
 $action = $input['action'];
+$csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? $input['_csrf_token'] ?? null;
+$clientIp = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+
+// ── Services ────────────────────────────────────────────────────────────────
+$auth = new Auth();
 $grammar = new Grammar();
 $layout = new LayoutEngine($grammar);
 $generator = new SiteGenerator($grammar, $layout);
-$auth = new Auth();
+$rateLimiter = new RateLimiter();
+$sessionManager = new SessionManager();
+$workspace = new Workspace();
 
+// ── Actions that skip CSRF (session-establishing) ──────────────────────────
+$csrfExempt = ['register', 'login', 'me'];
+
+// ── Actions that skip auth (public) ─────────────────────────────────────────
+$publicActions = ['register', 'login', 'me', 'recipes-list', 'recipe-get'];
+
+// ── Authenticated actions that require CSRF ─────────────────────────────────
+$authenticatedActions = [
+    'logout', 'generate', 'refine', 'render',
+    'project-create', 'project-update', 'project-get', 'project-list', 'project-delete',
+    'subscribe',
+];
+
+// ── Rate limit rules per action ─────────────────────────────────────────────
+$rateLimitRules = [
+    'register' => ['register', null, null],
+    'login' => ['login', null, null],
+    'generate' => ['generate', null, null],
+    'refine' => ['refine', null, null],
+    'project-create' => ['project-create', null, null],
+    'project-update' => ['project-update', null, null],
+    'subscribe' => ['subscribe', null, null],
+];
+
+// ── Check rate limits ───────────────────────────────────────────────────────
+if (isset($rateLimitRules[$action])) {
+    [$ruleAction, $rateEmail, $rateSessionExtra] = $rateLimitRules[$action];
+    $rateEmail = $rateEmail ?? ($input['email'] ?? null);
+    $rateSession = $rateSessionExtra ?? $auth->sessionRecord()['id'] ?? null;
+
+    $limited = $rateLimiter->check($ruleAction, $clientIp, $rateEmail, $rateSession);
+    if ($limited !== null) {
+        http_response_code(429);
+        header('Retry-After: ' . $limited['retry_after']);
+        echo json_encode([
+            'error' => 'Rate limit exceeded',
+            'retry_after' => $limited['retry_after'],
+        ]);
+        exit;
+    }
+    // Record the hit for rate-limiting counters
+    $rateLimiter->record($ruleAction, $clientIp, $rateEmail, $rateSession);
+}
+
+// ── Authentication ──────────────────────────────────────────────────────────
+$userId = null;
+$workspaceId = null;
+if (!in_array($action, $publicActions, true)) {
+    $userId = $auth->currentUserId();
+    $workspaceId = $auth->currentWorkspaceId();
+    if ($userId === null) {
+        http_response_code(401);
+        echo json_encode(['error' => 'Authentication required']);
+        exit;
+    }
+
+    // CSRF enforcement for state-changing requests
+    if (!in_array($action, $csrfExempt, true)) {
+        if (!$auth->validateCsrf($csrfToken)) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Invalid or missing CSRF token']);
+            exit;
+        }
+    }
+}
+
+// ── Router ──────────────────────────────────────────────────────────────────
 switch ($action) {
     case 'me':
         handleMe($auth);
@@ -42,11 +138,10 @@ switch ($action) {
         handleRegister($auth, $input);
         break;
     case 'login':
-        handleLogin($auth, $input);
+        handleLogin($auth, $input, $clientIp);
         break;
     case 'logout':
-        $auth->logout();
-        echo json_encode(['ok' => true]);
+        handleLogout($auth);
         break;
     case 'generate':
         handleGenerate($input, $grammar, $generator);
@@ -58,36 +153,60 @@ switch ($action) {
         handleRender($input, $grammar, $generator);
         break;
     case 'project-create':
-        handleProjectCreate($auth, $input, $grammar, $generator);
+        handleProjectCreate($auth, $input, $userId, $workspaceId, $grammar, $generator, $workspace);
         break;
     case 'project-update':
-        handleProjectUpdate($auth, $input, $grammar, $generator);
+        handleProjectUpdate($auth, $input, $workspaceId, $grammar, $generator);
         break;
     case 'project-get':
-        handleProjectGet($auth, $input);
+        handleProjectGet($input, $workspaceId);
         break;
     case 'project-list':
-        handleProjectList($auth);
+        handleProjectList($workspaceId);
         break;
     case 'project-delete':
-        handleProjectDelete($auth, $input);
+        handleProjectDelete($input, $workspaceId);
         break;
     case 'subscribe':
-        handleSubscribe($auth, $input);
+        handleSubscribe($auth, $input, $userId);
         break;
-    case 'webhook':
-        handleWebhook($input);
+    case 'recipes-list':
+        handleRecipesList();
+        break;
+    case 'recipe-get':
+        handleRecipeGet($input);
+        break;
+    case 'workspace-get':
+        handleWorkspaceGet($auth, $userId);
+        break;
+    case 'workspace-list':
+        handleWorkspaceList($userId);
         break;
     default:
         echo json_encode(['error' => 'Unknown action: ' . $action]);
 }
+
+// ── After a successful state-changing request, rotate CSRF ──────────────────
+if (in_array($action, $authenticatedActions, true) && in_array(http_response_code(), [200, 201], true)) {
+    $auth->rotateCsrfToken();
+    header('X-Csrf-Token: ' . $auth->csrfToken());
+}
+
+
+// ══════════════════════════════════════════════════════════════════════════════
+// Handler functions
+// ══════════════════════════════════════════════════════════════════════════════
 
 function handleMe(Auth $auth): void
 {
     $userId = $auth->currentUserId();
     if ($userId) {
         $user = $auth->getUser($userId);
-        echo json_encode(['user' => $user]);
+        echo json_encode([
+            'user' => $user,
+            'workspace_id' => $auth->currentWorkspaceId(),
+            'csrf_token' => $auth->csrfToken(),
+        ]);
     } else {
         echo json_encode(['user' => null]);
     }
@@ -105,12 +224,18 @@ function handleRegister(Auth $auth, array $input): void
     }
 }
 
-function handleLogin(Auth $auth, array $input): void
+function handleLogin(Auth $auth, array $input, string $clientIp): void
 {
     $email = $input['email'] ?? '';
     $password = $input['password'] ?? '';
     $result = $auth->login($email, $password);
     echo json_encode($result);
+}
+
+function handleLogout(Auth $auth): void
+{
+    $auth->logout();
+    echo json_encode(['ok' => true]);
 }
 
 function handleGenerate(array $input, Grammar $grammar, SiteGenerator $generator): void
@@ -207,29 +332,45 @@ function handleRender(array $input, Grammar $grammar, SiteGenerator $generator):
     echo json_encode(['html' => $html]);
 }
 
-function handleProjectCreate(Auth $auth, array $input, Grammar $grammar, SiteGenerator $generator): void
-{
-    $userId = $auth->requireAuth();
+function handleProjectCreate(
+    Auth $auth,
+    array $input,
+    int $userId,
+    int $workspaceId,
+    Grammar $grammar,
+    SiteGenerator $generator,
+    Workspace $workspace
+): void {
     $name = $input['name'] ?? 'Untitled';
     $params = $input['params'] ?? [];
 
-    $project = new Project();
-    $result = $project->create($userId, $name, $params);
-
-    if (isset($result['error'])) {
-        echo json_encode($result);
+    // Verify the workspace belongs to the user
+    if (!$workspace->owns($workspaceId, $userId)) {
+        http_response_code(404);
+        echo json_encode(['error' => 'Not found']);
         return;
     }
 
-    $html = $generator->render($params);
-    $project->update($result['id'], $userId, $params, $html);
+    $project = new Project();
+    if (!$project->canCreateInWorkspace($userId, $workspaceId)) {
+        echo json_encode(['error' => 'Site limit reached. Upgrade your plan.']);
+        return;
+    }
 
-    echo json_encode(['id' => $result['id'], 'name' => $result['name']]);
+    $result = $project->create($workspaceId, $name, $params);
+    $html = $generator->render($params);
+    $project->update($result['id'], $workspaceId, $params, $html);
+
+    echo json_encode(['id' => $result['id'], 'name' => $result['name'], 'workspace_id' => $result['workspace_id']]);
 }
 
-function handleProjectUpdate(Auth $auth, array $input, Grammar $grammar, SiteGenerator $generator): void
-{
-    $userId = $auth->requireAuth();
+function handleProjectUpdate(
+    Auth $auth,
+    array $input,
+    int $workspaceId,
+    Grammar $grammar,
+    SiteGenerator $generator
+): void {
     $projectId = (int) ($input['project_id'] ?? 0);
     $params = $input['params'] ?? [];
 
@@ -239,49 +380,55 @@ function handleProjectUpdate(Auth $auth, array $input, Grammar $grammar, SiteGen
     }
 
     $project = new Project();
+
+    // Ownership check — returns null if not in workspace
+    $existing = $project->get($projectId, $workspaceId);
+    if ($existing === null) {
+        http_response_code(404);
+        echo json_encode(['error' => 'Not found']);
+        return;
+    }
+
     $html = $generator->render($params);
-    $project->update($projectId, $userId, $params, $html);
+    $project->update($projectId, $workspaceId, $params, $html);
 
     echo json_encode(['ok' => true]);
 }
 
-function handleProjectGet(Auth $auth, array $input): void
+function handleProjectGet(array $input, int $workspaceId): void
 {
-    $userId = $auth->requireAuth();
     $projectId = (int) ($input['project_id'] ?? 0);
 
     $project = new Project();
-    $result = $project->get($projectId, $userId);
+    $result = $project->get($projectId, $workspaceId);
 
     if (!$result) {
-        echo json_encode(['error' => 'Project not found']);
+        http_response_code(404);
+        echo json_encode(['error' => 'Not found']);
         return;
     }
 
     echo json_encode($result);
 }
 
-function handleProjectList(Auth $auth): void
+function handleProjectList(int $workspaceId): void
 {
-    $userId = $auth->requireAuth();
     $project = new Project();
-    echo json_encode(['projects' => $project->listForUser($userId)]);
+    echo json_encode(['projects' => $project->listForWorkspace($workspaceId)]);
 }
 
-function handleProjectDelete(Auth $auth, array $input): void
+function handleProjectDelete(array $input, int $workspaceId): void
 {
-    $userId = $auth->requireAuth();
     $projectId = (int) ($input['project_id'] ?? 0);
 
     $project = new Project();
-    $project->delete($projectId, $userId);
+    $project->delete($projectId, $workspaceId);
 
     echo json_encode(['ok' => true]);
 }
 
-function handleSubscribe(Auth $auth, array $input): void
+function handleSubscribe(Auth $auth, array $input, int $userId): void
 {
-    $userId = $auth->requireAuth();
     $tier = $input['tier'] ?? '';
 
     $billing = new Billing();
@@ -302,21 +449,47 @@ function handleSubscribe(Auth $auth, array $input): void
     echo json_encode(['url' => $session['url']]);
 }
 
-function handleWebhook(array $input): void
+function handleRecipesList(): void
 {
-    $billing = new Billing();
-    $payload = file_get_contents('php://input');
-    $sigHeader = $_SERVER['HTTP_X_STRIPE_SIGNATURE'] ?? '';
+    $catalog = new \Valoric\RecipeCatalog();
+    echo json_encode(['recipes' => $catalog->list()]);
+}
 
-    $result = $billing->handleWebhook($payload, $sigHeader);
-    if (!$result) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Webhook processing failed']);
+function handleRecipeGet(array $input): void
+{
+    $id = $input['recipe_id'] ?? '';
+    if (!$id) {
+        echo json_encode(['error' => 'Recipe ID required']);
         return;
     }
-
-    echo json_encode(['received' => true, 'type' => $result['type']]);
+    $catalog = new \Valoric\RecipeCatalog();
+    $recipe = $catalog->get($id);
+    if (!$recipe) {
+        echo json_encode(['error' => 'Recipe not found']);
+        return;
+    }
+    echo json_encode(['recipe' => $recipe]);
 }
+
+function handleWorkspaceGet(Auth $auth, int $userId): void
+{
+    $workspaceId = $auth->currentWorkspaceId();
+    if ($workspaceId === null) {
+        echo json_encode(['workspace' => null]);
+        return;
+    }
+    $ws = new Workspace();
+    $result = $ws->get($workspaceId, $userId);
+    echo json_encode(['workspace' => $result]);
+}
+
+function handleWorkspaceList(int $userId): void
+{
+    $ws = new Workspace();
+    echo json_encode(['workspaces' => $ws->listForUser($userId)]);
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
 
 function detectArchetype(string $prompt, Grammar $grammar): string
 {

@@ -41,18 +41,82 @@ class Database
         ');
 
         $db->exec('
+            CREATE TABLE IF NOT EXISTS workspaces (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                owner_id INTEGER NOT NULL,
+                name TEXT NOT NULL DEFAULT "Default",
+                created_at INTEGER NOT NULL,
+                FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        ');
+
+        $db->exec('
             CREATE TABLE IF NOT EXISTS projects (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
+                workspace_id INTEGER NOT NULL,
                 name TEXT NOT NULL,
                 params_json TEXT NOT NULL DEFAULT "{}",
                 html TEXT NOT NULL DEFAULT "",
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
             )
         ');
 
-        $db->exec('CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id)');
+        $db->exec('
+            CREATE TABLE IF NOT EXISTS sessions (
+                id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL,
+                workspace_id INTEGER NOT NULL,
+                csrf_token TEXT NOT NULL,
+                ip_hash TEXT NOT NULL,
+                user_agent_hash TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                last_activity_at INTEGER NOT NULL,
+                expires_at INTEGER NOT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (workspace_id) REFERENCES workspaces(id) ON DELETE CASCADE
+            )
+        ');
+
+        $db->exec('
+            CREATE TABLE IF NOT EXISTS rate_limits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key_type TEXT NOT NULL,
+                key_value TEXT NOT NULL,
+                action TEXT NOT NULL,
+                window_start INTEGER NOT NULL
+            )
+        ');
+
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_projects_workspace ON projects(workspace_id)');
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_workspaces_owner ON workspaces(owner_id)');
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)');
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at)');
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_rate_limits_key ON rate_limits(key_type, key_value, action, window_start)');
+
+        // Backward-compat: projects may have a legacy user_id column
+        self::ensureProjectWorkspaceId($db);
+    }
+
+    /**
+     * Backfill workspace_id on legacy projects that predate the column.
+     */
+    private static function ensureProjectWorkspaceId(PDO $db): void
+    {
+        $cols = $db->query('PRAGMA table_info(projects)')->fetchAll();
+        $hasWorkspaceId = false;
+        $hasUserId = false;
+        foreach ($cols as $col) {
+            if ($col['name'] === 'workspace_id') {
+                $hasWorkspaceId = true;
+            }
+            if ($col['name'] === 'user_id') {
+                $hasUserId = true;
+            }
+        }
+        if (!$hasWorkspaceId) {
+            $db->exec('ALTER TABLE projects ADD COLUMN workspace_id INTEGER REFERENCES workspaces(id) ON DELETE CASCADE');
+        }
     }
 }
