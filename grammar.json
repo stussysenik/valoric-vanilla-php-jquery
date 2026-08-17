@@ -1,0 +1,155 @@
+{
+  "version": "1.0",
+  "lexicon": {
+    "business": {
+      "type": "string",
+      "domain": { "min": 1, "max": 60 },
+      "description": "Business or project name"
+    },
+    "tagline": {
+      "type": "string",
+      "domain": { "min": 0, "max": 120 },
+      "description": "Short value proposition"
+    },
+    "palette": {
+      "type": "enum",
+      "domain": ["ocean", "forest", "sunset", "mono", "earth"],
+      "description": "Color theme mapping to Tachyons prefixes"
+    },
+    "hero": {
+      "type": "enum",
+      "domain": ["image", "gradient", "solid"],
+      "description": "Hero section style"
+    },
+    "sections": {
+      "type": "array",
+      "domain": ["about", "features", "gallery", "menu", "pricing", "faq", "testimonials", "contact", "team", "hours"],
+      "description": "Page sections in order"
+    },
+    "cta": {
+      "type": "string",
+      "domain": { "min": 1, "max": 40 },
+      "description": "Primary call-to-action text"
+    },
+    "tone": {
+      "type": "enum",
+      "domain": ["professional", "friendly", "playful", "minimal"],
+      "description": "Voice and spacing density"
+    },
+    "description": {
+      "type": "string",
+      "domain": { "min": 0, "max": 500 },
+      "description": "Longer business description for content generation"
+    },
+    "email": {
+      "type": "string",
+      "domain": { "pattern": "^[^@]+@[^@]+$" },
+      "description": "Contact email"
+    },
+    "phone": {
+      "type": "string",
+      "domain": { "min": 7, "max": 20 },
+      "description": "Contact phone"
+    },
+    "location": {
+      "type": "string",
+      "domain": { "min": 0, "max": 100 },
+      "description": "Physical location or area"
+    }
+  },
+  "archetypes": {
+    "restaurant": {
+      "default_sections": ["about", "menu", "gallery", "hours", "contact"],
+      "hero": "image",
+      "tone": "friendly",
+      "suggested_cta": "Reserve a Table"
+    },
+    "shop": {
+      "default_sections": ["about", "features", "gallery", "testimonials", "contact"],
+      "hero": "gradient",
+      "tone": "professional",
+      "suggested_cta": "Shop Now"
+    },
+    "portfolio": {
+      "default_sections": ["about", "gallery", "contact"],
+      "hero": "solid",
+      "tone": "minimal",
+      "suggested_cta": "View Work"
+    },
+    "service": {
+      "default_sections": ["about", "features", "pricing", "faq", "contact"],
+      "hero": "gradient",
+      "tone": "professional",
+      "suggested_cta": "Get Started"
+    },
+    "landing": {
+      "default_sections": ["about", "features", "testimonials", "contact"],
+      "hero": "gradient",
+      "tone": "playful",
+      "suggested_cta": "Sign Up"
+    }
+  },
+  "palettes": {
+    "ocean": {
+      "primary": "dark-blue",
+      "secondary": "light-blue",
+      "accent": "washed-blue",
+      "bg": "near-white",
+      "text": "dark-gray"
+    },
+    "forest": {
+      "primary": "dark-green",
+      "secondary": "washed-green",
+      "accent": "light-green",
+      "bg": "near-white",
+      "text": "dark-gray"
+    },
+    "sunset": {
+      "primary": "red",
+      "secondary": "orange",
+      "accent": "light-yellow",
+      "bg": "near-white",
+      "text": "dark-gray"
+    },
+    "mono": {
+      "primary": "black",
+      "secondary": "gray",
+      "accent": "moon-gray",
+      "bg": "white",
+      "text": "dark-gray"
+    },
+    "earth": {
+      "primary": "brown",
+      "secondary": "washed-yellow",
+      "accent": "tan",
+      "bg": "near-white",
+      "text": "dark-gray"
+    }
+  },
+  "tones": {
+    "professional": {
+      "heading_font": "avenir",
+      "body_font": "system-sans-serif",
+      "spacing_density": "3",
+      "border_radius": "2"
+    },
+    "friendly": {
+      "heading_font": "avenir",
+      "body_font": "system-sans-serif",
+      "spacing_density": "4",
+      "border_radius": "3"
+    },
+    "playful": {
+      "heading_font": "roboto",
+      "body_font": "system-sans-serif",
+      "spacing_density": "4",
+      "border_radius": "4"
+    },
+    "minimal": {
+      "heading_font": "system-sans-serif",
+      "body_font": "system-sans-serif",
+      "spacing_density": "5",
+      "border_radius": "1"
+    }
+  }
+}

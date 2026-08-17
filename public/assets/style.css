@@ -1,0 +1,60 @@
+/* b2b/public/assets/style.css — Minimal custom styles. Tachyons does 95% of the work. */
+
+.aspect-ratio {
+  position: relative;
+  height: 0;
+  overflow: hidden;
+}
+.aspect-ratio--1x1 {
+  padding-bottom: 100%;
+}
+.aspect-ratio > div,
+.aspect-ratio > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Preview iframe transition */
+#preview {
+  transition: opacity 0.15s ease;
+}
+#preview.loading {
+  opacity: 0.5;
+}
+
+/* Status strip */
+#status {
+  min-height: 1.2em;
+}
+#status.error {
+  color: #e53935;
+}
+#status.success {
+  color: #43a047;
+}
+#status.loading {
+  color: #5c7cff;
+}
+
+/* Smooth panel transitions */
+#params-panel {
+  transition: opacity 0.2s ease;
+}
+#params-panel.dn {
+  opacity: 0;
+}
+#params-panel.db {
+  opacity: 1;
+}
+
+/* Custom scrollbar for thin panels */
+aside::-webkit-scrollbar {
+  width: 4px;
+}
+aside::-webkit-scrollbar-thumb {
+  background: #d4d4d9;
+  border-radius: 2px;
+}
