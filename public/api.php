@@ -12,7 +12,6 @@ use Valoric\LayoutEngine;
 use Valoric\LlmClient;
 use Valoric\Project;
 use Valoric\RateLimiter;
-use Valoric\Session;
 use Valoric\SiteGenerator;
 use Valoric\Workspace;
 
@@ -60,7 +59,6 @@ $grammar = new Grammar();
 $layout = new LayoutEngine($grammar);
 $generator = new SiteGenerator($grammar, $layout);
 $rateLimiter = new RateLimiter();
-$sessionManager = new SessionManager();
 $workspace = new Workspace();
 
 // ── Actions that skip CSRF (session-establishing) ──────────────────────────
