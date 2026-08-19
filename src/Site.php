@@ -47,6 +47,51 @@ class Site
     }
 
     /**
+     * Get published site URL.
+     */
+    public static function getUrl(string $subdomain): string
+    {
+        $domain = getenv('APP_DOMAIN') ?: 'valoric.io';
+        // Path-based so published sites resolve on any domain — including the
+        // free fly.dev app domain, which can't do wildcard DNS for subdomains.
+        return "https://{$domain}/sites/{$subdomain}";
+    }
+
+    /**
+     * Generate a unique subdomain from a project name or slug.
+     */
+    public static function generateSubdomain(string $name): string
+    {
+        $site = new self();
+        return $site->allocateSubdomain($name);
+    }
+
+    /**
+     * Absolute path to the directory that holds published sites.
+     * Override with SITES_PATH (e.g. /app/data/sites) so published sites
+     * survive deploys — the image's public/sites is ephemeral.
+     */
+    public static function sitesDir(): string
+    {
+        $env = getenv('SITES_PATH');
+        return ($env !== false && $env !== '') ? rtrim($env, '/') : dirname(__DIR__) . '/public/sites';
+    }
+
+    /**
+     * Write static HTML files for the site.
+     */
+    public static function writeSiteFiles(string $subdomain, string $html): string
+    {
+        $publicDir = self::sitesDir() . '/' . $subdomain;
+        if (!is_dir($publicDir)) {
+            mkdir($publicDir, 0755, true);
+        }
+        $indexPath = $publicDir . '/index.html';
+        file_put_contents($indexPath, $html);
+        return $indexPath;
+    }
+
+    /**
      * Validate a subdomain against RFC 1123 label rules.
      */
     public static function isValidSubdomain(string $subdomain): bool
@@ -55,6 +100,90 @@ class Site
             return false;
         }
         return (bool) preg_match(self::SUBDOMAIN_REGEX, $subdomain);
+    }
+
+    /**
+     * Count active sites in a workspace (alias).
+     */
+    public function countActive(int $workspaceId): int
+    {
+        return $this->countActiveInWorkspace($workspaceId);
+    }
+
+    /**
+     * Publish or update a site for a project.
+     *
+     * @return array{site_id: string, subdomain: string, url: string, version: int}
+     */
+    public function publish(
+        int $projectId,
+        int $workspaceId,
+        int $userId,
+        string $html,
+        ?string $requestedSubdomain = null
+    ): array {
+        $existing = $this->getByProject($projectId, $workspaceId);
+        if ($existing) {
+            $siteId = $existing['id'];
+            $subdomain = $existing['subdomain'];
+        } else {
+            $siteId = self::generateId();
+            $subdomain = $requestedSubdomain && self::isValidSubdomain($requestedSubdomain) && !$this->isSubdomainTaken($requestedSubdomain)
+                ? $requestedSubdomain
+                : $this->allocateSubdomain($requestedSubdomain ?: "site-{$projectId}");
+            $this->create($siteId, $workspaceId, $projectId, $subdomain, $userId);
+        }
+
+        // Write site files
+        self::writeSiteFiles($subdomain, $html);
+
+        // Record build
+        $buildModel = new Build();
+        $buildId = Build::generateId();
+        $buildModel->create($buildId, $workspaceId, $projectId, $userId, Build::TYPE_PUBLISH);
+        $buildModel->updateStatus($buildId, Build::STATUS_COMPLETED);
+
+        // Increment site version
+        $version = $this->incrementVersion($siteId);
+
+        // Create SiteVersion snapshot
+        $siteVersionModel = new SiteVersion();
+        $svId = SiteVersion::generateId();
+        $manifest = [
+            'entry' => 'index.html',
+            'files' => [
+                ['path' => 'index.html', 'size' => strlen($html), 'hash' => hash('sha256', $html)],
+            ],
+            'generatedAt' => time(),
+        ];
+        $siteVersionModel->create(
+            $svId,
+            $siteId,
+            $version,
+            $buildId,
+            "sites/{$siteId}/v{$version}",
+            $manifest,
+            $userId
+        );
+
+        return [
+            'site_id' => $siteId,
+            'subdomain' => $subdomain,
+            'url' => self::getUrl($subdomain),
+            'version' => $version,
+        ];
+    }
+
+    /**
+     * Unpublish a site.
+     */
+    public function unpublish(string $siteId, int $workspaceId): bool
+    {
+        $site = $this->get($siteId, $workspaceId);
+        if (!$site) {
+            return false;
+        }
+        return $this->softDelete($siteId);
     }
 
     /**

@@ -49,6 +49,7 @@
         if (currentUser) {
             $nav.append(
                 cmdBtn +
+                    '<a href="#/recipes" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Recipes</a>' +
                     '<a href="#/dashboard" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Dashboard</a>' +
                     '<a href="#/projects" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Projects</a>' +
                     '<a href="#/editor" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Editor</a>' +
@@ -75,6 +76,7 @@
         } else {
             $nav.append(
                 cmdBtn +
+                    '<a href="#/recipes" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Recipes</a>' +
                     '<a href="#/pricing" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Pricing</a>' +
                     '<a href="#/editor" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Editor</a>' +
                     '<a href="#/login" class="f6 link dim br2 ph3 pv1 mr2 dark-gray">Login</a>' +
@@ -92,6 +94,11 @@
 
         if (hash === '#/landing' || hash === '' || hash === '#') {
             renderLanding();
+            return;
+        }
+
+        if (hash === '#/recipes') {
+            renderCatalog();
             return;
         }
 
@@ -200,7 +207,7 @@
                 '<h1 class="f2 f1-m f-headline-l fw7 lh-title tracked-tight mb3 mb4-ns measure-wide center">Build a professional website in seconds</h1>' +
                 '<p class="f4 f3-ns mw7 center mb4 mb5-ns o-90 lh-copy measure">Describe your business. Valoric generates a polished, multi-section site — no code, no designer, no friction.</p>' +
                 '<div class="flex flex-wrap justify-center mb4">' +
-                '<button id="btn-cta-trial" class="f5 f4-ns link dim br-pill ba bw2 ph4 pv3 mr2 mb2 white bg-accent border-accent pointer fw6 lh-solid">Start Free Trial</button>' +
+                '<button id="btn-cta-trial" class="f5 f4-ns link dim br-pill ba bw2 ph4 pv3 mr2 mb2 white bg-accent border-accent pointer fw6 lh-solid">Browse Recipes</button>' +
                 '<a href="#/pricing" class="f5 f4-ns link dim br-pill ba bw2 ph4 pv3 mb2 white border-white fw6 lh-solid">View Pricing</a>' +
                 '</div>' +
                 '<p class="f6 o-70 lh-copy">No credit card required. 3 free generations included.</p>' +
@@ -335,8 +342,331 @@
         );
 
         $('#btn-cta-trial, #btn-cta-bottom').on('click', function () {
-            window.location.hash = '#/editor';
+            window.location.hash = '#/recipes';
         });
+    }
+
+    // ── Recipe Catalog View (Slice 1) ──────────────────────────────────────
+
+    var catalogRecipes = [];
+    var selectedRecipe = null;
+
+    function renderCatalog() {
+        $('#app').html(
+            '<section class="flex-auto overflow-y-auto pa3 pa4-ns">' +
+                '<div class="center mw8">' +
+                '<div class="flex items-center justify-between mb3 flex-wrap">' +
+                '<div>' +
+                '<p class="f7 f6-ns fw7 tracked gray mb1 lh-title">RECIPE CATALOG</p>' +
+                '<h1 class="f2 f1-ns fw7 mb1 lh-title dark-gray">Browse &amp; Preview</h1>' +
+                '<p class="f5 gray mb3 lh-copy">Pick a recipe, describe your business, and see a live preview instantly.</p>' +
+                '</div>' +
+                '<a href="#/editor" class="f6 link dim br2 ba bw1 ph3 pv2 mb3 bg-accent white border-accent pointer fw6 lh-solid">Open Editor</a>' +
+                '</div>' +
+                '<div id="catalog-list"><p class="f5 gray lh-copy">Loading recipes...</p></div>' +
+                '</div></section>' +
+                '<section id="recipe-detail" class="dn">' +
+                '<div class="center mw8 pa3 pa4-ns">' +
+                '<div class="flex items-center justify-between mb3">' +
+                '<button id="btn-back-catalog" class="f6 link dim br2 ba bw1 ph3 pv2 bg-white dark-gray pointer">&larr; Back to Recipes</button>' +
+                '<span id="recipe-detail-name" class="f4 fw6 dark-gray"></span>' +
+                '</div>' +
+                '<div class="flex flex-wrap nl3 nr3">' +
+                '<div class="w-100 w-40-l ph3 mb4 mb0-l">' +
+                '<div class="bg-white pa4 br3 ba b--light-gray sticky">' +
+                '<h2 class="f4 fw6 mb3 lh-title dark-gray">Describe Your Business</h2>' +
+                '<div class="mb3"><label class="f6 fw6 db mb1 lh-title dark-gray" for="catalog-business">Business Name</label>' +
+                '<input type="text" id="catalog-business" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy" placeholder="e.g. Bella Notte"></div>' +
+                '<div class="mb3"><label class="f6 fw6 db mb1 lh-title dark-gray" for="catalog-tagline">Tagline</label>' +
+                '<input type="text" id="catalog-tagline" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy" placeholder="e.g. Handmade pasta in Brooklyn"></div>' +
+                '<div class="mb3"><label class="f6 fw6 db mb1 lh-title dark-gray" for="catalog-description">Description</label>' +
+                '<textarea id="catalog-description" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy" rows="3" placeholder="A cozy Italian restaurant in Brooklyn serving handmade pasta and natural wine..."></textarea></div>' +
+                '<div class="mb3"><label class="f6 fw6 db mb1 lh-title dark-gray" for="catalog-email">Email (optional)</label>' +
+                '<input type="email" id="catalog-email" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy" placeholder="hello@example.com"></div>' +
+                '<div class="mb3"><label class="f6 fw6 db mb1 lh-title dark-gray" for="catalog-phone">Phone (optional)</label>' +
+                '<input type="tel" id="catalog-phone" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy" placeholder="(555) 123-4567"></div>' +
+                '<div class="mb3"><label class="f6 fw6 db mb1 lh-title dark-gray" for="catalog-location">Location (optional)</label>' +
+                '<input type="text" id="catalog-location" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy" placeholder="Brooklyn, NY"></div>' +
+                '<button id="btn-preview-recipe" class="f6 w-100 link dim br2 ba bw1 ph3 pv2 bg-accent white border-accent pointer fw6 lh-solid">Generate Preview</button>' +
+                '<button id="btn-publish-recipe" class="f6 w-100 link dim br2 ba bw1 ph3 pv2 mt2 bg-dark-gray white border-dark-gray pointer fw6 lh-solid dn">Publish to live URL</button>' +
+                '<p id="catalog-status" class="f6 gray mt2 mb0 lh-copy"></p>' +
+                '<div id="catalog-publish-result" class="mt3 dn">' +
+                '<div class="bg-near-white br2 pa3 ba b--light-gray">' +
+                '<p class="f7 fw6 gray mb1 lh-title">YOUR LIVE SITE</p>' +
+                '<div class="flex items-center justify-between">' +
+                '<a id="catalog-live-link" href="#" target="_blank" class="f6 fw6 accent-glow link dim truncate mr2"></a>' +
+                '<button id="btn-copy-live-link" class="f7 link dim br2 ba bw1 ph2 pv1 bg-white dark-gray pointer">Copy</button>' +
+                '</div></div></div>' +
+                '</div></div>' +
+                '<div class="w-100 w-60-l ph3">' +
+                '<div class="bg-white br3 ba b--light-gray overflow-hidden">' +
+                '<div class="flex items-center justify-between ph3 pv2 bb b--light-gray bg-near-white">' +
+                '<div class="flex items-center">' +
+                '<button type="button" class="catalog-viewport-btn active mr1" data-viewport="desktop">Desktop</button>' +
+                '<button type="button" class="catalog-viewport-btn mr1" data-viewport="tablet">Tablet</button>' +
+                '<button type="button" class="catalog-viewport-btn" data-viewport="mobile">Mobile</button>' +
+                '</div>' +
+                '<span id="preview-state-badge" class="f7 fw6 gray">Empty</span>' +
+                '</div>' +
+                '<div class="catalog-preview-wrap">' +
+                '<div id="catalog-empty" class="flex items-center justify-center h-100 tc pa4" style="min-height: 400px;">' +
+                '<div class="mw6 center">' +
+                '<p class="f3 fw6 dark-gray mb2 lh-title">Preview</p>' +
+                '<p class="f5 gray lh-copy measure center">Fill in your business details and click Generate Preview to see your site.</p>' +
+                '</div></div>' +
+                '<div id="catalog-loading" class="flex items-center justify-center h-100 tc pa4 dn" style="min-height: 400px;">' +
+                '<div class="mw6 center">' +
+                '<p class="f5 gray lh-copy">Rendering preview...</p>' +
+                '</div></div>' +
+                '<div id="catalog-error" class="flex items-center justify-center h-100 tc pa4 dn" style="min-height: 400px;">' +
+                '<div class="mw6 center">' +
+                '<p class="f5 red lh-copy" id="catalog-error-msg">Something went wrong.</p>' +
+                '</div></div>' +
+                '<div id="catalog-preview-container" class="dn">' +
+                '<iframe id="catalog-preview" class="w-100 bn bg-white" style="min-height: 600px;"></iframe>' +
+                '</div>' +
+                '</div></div>' +
+                '</div></div></div></section>'
+        );
+
+        // Bind events
+        $('#btn-back-catalog').on('click', function () {
+            $('#recipe-detail').addClass('dn');
+            $('#app > section:first').removeClass('dn');
+            selectedRecipe = null;
+        });
+
+        $('#btn-preview-recipe').on('click', generateRecipePreview);
+        $('#btn-publish-recipe').on('click', publishRecipe);
+        $('#btn-copy-live-link').on('click', function () {
+            var url = $('#catalog-live-link').attr('href');
+            navigator.clipboard.writeText(url).then(function () {
+                showToast('Live URL copied');
+            });
+        });
+
+        $('.catalog-viewport-btn').on('click', function () {
+            $('.catalog-viewport-btn').removeClass('active');
+            $(this).addClass('active');
+            var vp = $(this).data('viewport');
+            var $container = $('#catalog-preview-container');
+            $container.removeClass('device-tablet device-mobile');
+            if (vp === 'tablet') $container.addClass('device-tablet');
+            if (vp === 'mobile') $container.addClass('device-mobile');
+        });
+
+        // Load recipes
+        $.ajax({
+            url: 'api.php',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ action: 'recipes-list' }),
+            success: function (res) {
+                if (res.error) {
+                    $('#catalog-list').html(
+                        '<p class="f5 red lh-copy">' + escapeHtml(res.error) + '</p>'
+                    );
+                    return;
+                }
+                catalogRecipes = res.recipes || [];
+                renderCatalogList(catalogRecipes);
+            },
+            error: function () {
+                $('#catalog-list').html('<p class="f5 red lh-copy">Failed to load recipes.</p>');
+            }
+        });
+    }
+
+    function renderCatalogList(recipes) {
+        if (recipes.length === 0) {
+            $('#catalog-list').html('<p class="f5 gray lh-copy">No recipes available.</p>');
+            return;
+        }
+
+        var html = '<div class="flex flex-wrap nl2 nr2">';
+        recipes.forEach(function (r) {
+            var tags = (r.tags || [])
+                .slice(0, 3)
+                .map(function (t) {
+                    return (
+                        '<span class="f7 fw6 bg-near-white dark-gray ph2 pv1 br2 mr1">' +
+                        escapeHtml(t) +
+                        '</span>'
+                    );
+                })
+                .join('');
+
+            html +=
+                '<div class="w-100 w-50-m w-33-l ph2 mb3">' +
+                '<div class="recipe-card bg-white pa3 pa4-ns br3 ba b--light-gray h-100 flex flex-column justify-between pointer" data-id="' +
+                escapeHtml(r.id) +
+                '">' +
+                '<div>' +
+                '<h3 class="f4 fw6 mb1 lh-title dark-gray">' +
+                escapeHtml(r.name) +
+                '</h3>' +
+                '<p class="f6 gray mb2 lh-copy">' +
+                escapeHtml(r.description) +
+                '</p>' +
+                '<div class="flex flex-wrap">' +
+                tags +
+                '</div>' +
+                '</div>' +
+                '<div class="mt3 pt2">' +
+                '<span class="f6 fw6 accent-glow">Select &rarr;</span>' +
+                '</div></div></div>';
+        });
+        html += '</div>';
+        $('#catalog-list').html(html);
+
+        $('.recipe-card').on('click', function () {
+            var id = $(this).data('id');
+            selectRecipe(id);
+        });
+    }
+
+    function selectRecipe(id) {
+        selectedRecipe = null;
+        for (var j = 0; j < catalogRecipes.length; j += 1) {
+            if (catalogRecipes[j].id === id) {
+                selectedRecipe = catalogRecipes[j];
+                break;
+            }
+        }
+        if (!selectedRecipe) return;
+
+        $('#recipe-detail-name').text(selectedRecipe.name);
+        $('#app > section:first').addClass('dn');
+        $('#recipe-detail').removeClass('dn');
+
+        // Reset preview state
+        setPreviewState('empty');
+    }
+
+    function generateRecipePreview() {
+        if (!selectedRecipe) return;
+
+        var business = $('#catalog-business').val().trim();
+        var tagline = $('#catalog-tagline').val().trim();
+        var description = $('#catalog-description').val().trim();
+
+        if (!description && !business) {
+            $('#catalog-status')
+                .text('Please enter a business name or description.')
+                .addClass('red');
+            return;
+        }
+
+        $('#catalog-status').text('').removeClass('red');
+        setPreviewState('loading');
+
+        $.ajax({
+            url: 'api.php',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                action: 'recipe-render',
+                recipe_id: selectedRecipe.id,
+                business: business,
+                tagline: tagline,
+                description: description,
+                email: $('#catalog-email').val().trim(),
+                phone: $('#catalog-phone').val().trim(),
+                location: $('#catalog-location').val().trim()
+            }),
+            success: function (res) {
+                if (res.error) {
+                    $('#catalog-error-msg').text(res.error);
+                    setPreviewState('error');
+                    return;
+                }
+                setPreviewState('success');
+                var iframe = document.getElementById('catalog-preview');
+                iframe.srcdoc = res.html;
+                $('#catalog-status').text('Preview ready').addClass('green');
+                $('#btn-publish-recipe').removeClass('dn');
+                $('#catalog-publish-result').addClass('dn');
+            },
+            error: function (xhr) {
+                $('#catalog-error-msg').text('Request failed: ' + xhr.status);
+                setPreviewState('error');
+            }
+        });
+    }
+
+    function publishRecipe() {
+        if (!selectedRecipe) return;
+
+        $('#btn-publish-recipe').prop('disabled', true).addClass('o-60');
+        $('#catalog-status').text('Publishing...').removeClass('red').addClass('gray');
+
+        $.ajax({
+            url: 'api.php',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                action: 'recipe-publish',
+                recipe_id: selectedRecipe.id,
+                business: $('#catalog-business').val().trim(),
+                tagline: $('#catalog-tagline').val().trim(),
+                description: $('#catalog-description').val().trim(),
+                email: $('#catalog-email').val().trim(),
+                phone: $('#catalog-phone').val().trim(),
+                location: $('#catalog-location').val().trim()
+            }),
+            success: function (res) {
+                if (res.error) {
+                    $('#catalog-status').text(res.error).removeClass('gray').addClass('red');
+                    if (res.error.indexOf('Upgrade') !== -1 || res.error.indexOf('limit') !== -1) {
+                        window.location.hash = '#/pricing';
+                    }
+                    return;
+                }
+                $('#catalog-status').text('').removeClass('red gray');
+                $('#catalog-live-link').attr('href', res.url).text(res.url);
+                $('#catalog-publish-result').removeClass('dn');
+                showToast('Site is live!');
+            },
+            error: function (xhr) {
+                if (xhr.status === 401) {
+                    $('#modal-register-prompt').removeClass('dn');
+                } else if (xhr.status === 402) {
+                    window.location.hash = '#/pricing';
+                } else {
+                    $('#catalog-status')
+                        .text('Publish failed. Try again.')
+                        .removeClass('gray')
+                        .addClass('red');
+                }
+            },
+            complete: function () {
+                $('#btn-publish-recipe').prop('disabled', false).removeClass('o-60');
+            }
+        });
+    }
+
+    function setPreviewState(state) {
+        $('#catalog-empty').addClass('dn');
+        $('#catalog-loading').addClass('dn');
+        $('#catalog-error').addClass('dn');
+        $('#catalog-preview-container').addClass('dn');
+
+        var badge = $('#preview-state-badge');
+        badge.removeClass('green red').text(state);
+
+        if (state === 'empty') {
+            $('#catalog-empty').removeClass('dn');
+            badge.addClass('gray');
+        } else if (state === 'loading') {
+            $('#catalog-loading').removeClass('dn');
+            badge.addClass('gray');
+        } else if (state === 'error') {
+            $('#catalog-error').removeClass('dn');
+            badge.addClass('red');
+        } else if (state === 'success') {
+            $('#catalog-preview-container').removeClass('dn');
+            badge.addClass('green');
+        }
     }
 
     function renderProjects() {
@@ -1239,6 +1569,15 @@
             icon: '👁️',
             run: function () {
                 openViewSource();
+            }
+        },
+        {
+            group: 'Navigation',
+            name: 'Browse Recipe Catalog',
+            shortcut: 'G R',
+            icon: '📐',
+            run: function () {
+                window.location.hash = '#/recipes';
             }
         },
         {

@@ -10,13 +10,25 @@ class Database
 {
     private static ?PDO $instance = null;
 
+    /** Close the cached connection (for tests / long-running processes). */
+    public static function resetConnection(): void
+    {
+        self::$instance = null;
+    }
+
     public static function connection(): PDO
     {
         if (self::$instance === null) {
-            $dir = dirname(__DIR__);
-            $path = $dir . '/data/valoric.sqlite';
-            if (!is_dir($dir . '/data')) {
-                mkdir($dir . '/data', 0755, true);
+            $envPath = getenv('DB_PATH');
+            if ($envPath !== false && $envPath !== '') {
+                $path = $envPath;
+                $dir = dirname($path);
+            } else {
+                $dir = dirname(__DIR__);
+                $path = $dir . '/data/valoric.sqlite';
+            }
+            if (!is_dir($dir)) {
+                mkdir($dir, 0755, true);
             }
             self::$instance = new PDO('sqlite:' . $path);
             self::$instance->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -89,6 +101,16 @@ class Database
             )
         ');
 
+        $db->exec('
+            CREATE TABLE IF NOT EXISTS stripe_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id TEXT UNIQUE NOT NULL,
+                type TEXT NOT NULL,
+                payload_json TEXT NOT NULL,
+                processed_at INTEGER NOT NULL
+            )
+        ');
+
         $db->exec('CREATE INDEX IF NOT EXISTS idx_projects_workspace ON projects(workspace_id)');
         $db->exec('CREATE INDEX IF NOT EXISTS idx_workspaces_owner ON workspaces(owner_id)');
         $db->exec('CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)');
@@ -96,6 +118,7 @@ class Database
         $db->exec(
             'CREATE INDEX IF NOT EXISTS idx_rate_limits_key ON rate_limits(key_type, key_value, action, window_start)'
         );
+        $db->exec('CREATE INDEX IF NOT EXISTS idx_stripe_events_event_id ON stripe_events(event_id)');
 
         // Phase 4: Publish & Export
         self::initPhase4Schema($db);
