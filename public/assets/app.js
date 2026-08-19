@@ -90,10 +90,10 @@
     // ── Routing ──────────────────────────────────────────────────────────────
 
     function route() {
-        var hash = window.location.hash || '#/landing';
+        var hash = window.location.hash || '#/studio';
 
-        if (hash === '#/landing' || hash === '' || hash === '#') {
-            renderLanding();
+        if (hash === '#/studio' || hash === '#/landing' || hash === '' || hash === '#') {
+            renderStudio();
             return;
         }
 
@@ -128,6 +128,453 @@
     }
 
     $(window).on('hashchange', route);
+
+    // ── Studio (generative home) ─────────────────────────────────────────────
+    //
+    // One screen: describe → live site → drag to refine → publish.
+    // The preview is the hero. Every input re-renders within ~300ms.
+
+    var studio = {
+        recipe: null,
+        document: null,
+        html: '',
+        content: {
+            description: '',
+            business: '',
+            tagline: '',
+            email: '',
+            phone: '',
+            location: ''
+        },
+        recipeId: '',
+        dragIndex: -1,
+        keyboardGrab: -1
+    };
+
+    function renderStudio() {
+        var logged = currentUser !== null;
+        var publishBtn = logged
+            ? '<button id="btn-studio-publish" class="f6 link dim br2 ba bw1 ph4 pv2 bg-accent white border-accent pointer fw6 lh-solid">Publish to live URL</button>'
+            : '<button id="btn-studio-publish" class="f6 link dim br2 ba bw1 ph4 pv2 bg-accent white border-accent pointer fw6 lh-solid">Save & publish free</button>';
+
+        $('#app').html(
+            '<div class="flex flex-column flex-auto overflow-hidden">' +
+                '<div class="bb b--light-gray ph3 ph4-ns pv2 flex items-center justify-between flex-wrap">' +
+                '<div class="flex items-center">' +
+                '<span class="brand-icon mr2">V</span><span class="f5 fw7 dark-gray">Valoric</span>' +
+                '</div>' +
+                '<div class="flex items-center" id="studio-nav">' +
+                (logged
+                    ? '<span class="f6 gray mr2 truncate" style="max-width:140px">' +
+                      escapeHtml(currentUser.email) +
+                      '</span>' +
+                      '<a href="#/dashboard" class="f6 link dim br2 ph2 pv1 mr2 dark-gray">Dashboard</a>' +
+                      '<button id="btn-studio-logout" class="f6 link dim br2 ba bw1 ph2 pv1 bg-white dark-gray">Logout</button>'
+                    : '<a href="#/login" class="f6 link dim br2 ph2 pv1 mr2 dark-gray">Login</a>' +
+                      '<a href="#/register" class="f6 link dim br2 ba bw1 ph2 pv1 bg-accent white border-accent">Sign up</a>') +
+                '</div></div>' +
+                '<div class="flex flex-wrap flex-auto overflow-hidden">' +
+                '<aside class="w-100 w-40-l bg-white br-l bb bb-0-l b--light-gray overflow-y-auto pa3 pa4-ns flex-shrink-0">' +
+                '<h2 class="f4 fw6 mb1 lh-title dark-gray">Describe your business</h2>' +
+                '<p class="f6 gray mb3 lh-copy">A few sentences. Valoric builds the site.</p>' +
+                '<textarea id="studio-desc" class="f6 w-100 pa2 ba br2 b--light-gray lh-copy mb2" rows="3" placeholder="A cozy Italian restaurant in Brooklyn serving handmade pasta and natural wine..." aria-label="Business description"></textarea>' +
+                '<div class="mb3">' +
+                '<label class="f7 fw6 db mb1 lh-title gray" style="text-transform:uppercase;letter-spacing:.05em">Starting points</label>' +
+                '<div id="studio-recipes" class="flex flex-wrap"><p class="f7 gray lh-copy">Loading…</p></div>' +
+                '</div>' +
+                '<div class="mb3">' +
+                '<label class="f7 fw6 db mb1 lh-title gray" style="text-transform:uppercase;letter-spacing:.05em">Details</label>' +
+                '<input id="studio-business" type="text" class="f7 w-100 pa2 ba br2 b--light-gray mb2" placeholder="Business name" aria-label="Business name">' +
+                '<input id="studio-email" type="email" class="f7 w-100 pa2 ba br2 b--light-gray mb2" placeholder="Email" aria-label="Email">' +
+                '<input id="studio-phone" type="tel" class="f7 w-100 pa2 ba br2 b--light-gray mb2" placeholder="Phone" aria-label="Phone">' +
+                '<input id="studio-location" type="text" class="f7 w-100 pa2 ba br2 b--light-gray" placeholder="Location" aria-label="Location">' +
+                '</div>' +
+                '<div class="bb b--light-gray mb3"></div>' +
+                '<h3 class="f6 fw6 mb2 lh-title dark-gray">Sections</h3>' +
+                '<p class="f7 gray mb2 lh-copy">Drag to reorder, or use the arrow keys. Toggle to show/hide.</p>' +
+                '<ul id="studio-sections" class="list pl0 ma0 mb3" aria-label="Site sections. Reorder by dragging or using arrow keys."></ul>' +
+                publishBtn +
+                '<p id="studio-status" class="f7 gray mt2 mb0 lh-copy"></p>' +
+                '</aside>' +
+                '<section class="flex-auto bg-near-white overflow-hidden flex flex-column">' +
+                '<div class="viewport-bar flex items-center justify-between flex-wrap ph3">' +
+                '<div class="flex items-center">' +
+                '<button type="button" class="viewport-btn active mr1" data-viewport="desktop" aria-pressed="true">Desktop</button>' +
+                '<button type="button" class="viewport-btn mr1" data-viewport="tablet" aria-pressed="false">Tablet</button>' +
+                '<button type="button" class="viewport-btn" data-viewport="mobile" aria-pressed="false">Mobile</button>' +
+                '</div>' +
+                '<div class="flex items-center">' +
+                '<button id="btn-studio-source" type="button" class="viewport-btn mr1" title="View HTML source">Source</button>' +
+                '<span id="studio-badge" class="valoric-badge gray">Empty</span>' +
+                '</div></div>' +
+                '<div class="flex-auto overflow-auto flex items-center justify-center pa2 pa3-ns">' +
+                '<div id="studio-preview-container" class="w-100">' +
+                '<div id="studio-empty" class="flex items-center justify-center h-100 tc pa4" style="min-height:360px;">' +
+                '<div class="mw6 center">' +
+                '<p class="f3 fw6 dark-gray mb2 lh-title">Your site appears here</p>' +
+                '<p class="f5 gray lh-copy measure center">Describe your business on the left, then press Generate. Drag sections to reorder.</p>' +
+                '</div></div>' +
+                '<iframe id="studio-preview" class="w-100 bn bg-white dn" style="min-height:480px;" title="Site preview"></iframe>' +
+                '</div></div>' +
+                '</section></div>' +
+                '<div id="studio-live" class="ph3 pv2 bg-white bt b--light-gray dn">' +
+                '<div class="center mw8 flex items-center justify-between flex-wrap">' +
+                '<span class="f6 gray mr2">Live:</span>' +
+                '<a id="studio-live-link" href="#" target="_blank" class="f6 fw6 accent-glow link dim truncate mr2"></a>' +
+                '<button id="btn-studio-copy" class="f7 link dim br2 ba bw1 ph2 pv1 bg-white dark-gray pointer">Copy</button>' +
+                '</div></div>' +
+                '</div>'
+        );
+
+        studioBindEvents();
+        loadStudioRecipes();
+        // Restore content fields.
+        $('#studio-business').val(studio.content.business);
+        $('#studio-email').val(studio.content.email);
+        $('#studio-phone').val(studio.content.phone);
+        $('#studio-location').val(studio.content.location);
+        $('#studio-desc').val(studio.content.description);
+    }
+
+    function studioBindEvents() {
+        $('#studio-desc, #studio-business, #studio-email, #studio-phone, #studio-location')
+            .off('input')
+            .on('input', function () {
+                var $el = $(this);
+                studio.content[$el.attr('id').replace('studio-', '')] = $el.val();
+                clearTimeout(debounceTimer);
+                debounceTimer = setTimeout(studioRender, 350);
+            });
+
+        $('#studio-recipes')
+            .off('click', '.studio-recipe')
+            .on('click', '.studio-recipe', function () {
+                pickStudioRecipe($(this).data('id'));
+            });
+
+        $('.viewport-btn')
+            .off('click')
+            .on('click', function () {
+                $('.viewport-btn').removeClass('active').attr('aria-pressed', 'false');
+                $(this).addClass('active').attr('aria-pressed', 'true');
+                var vp = $(this).data('viewport');
+                $('#studio-preview-container').removeClass('device-tablet device-mobile');
+                if (vp === 'tablet') $('#studio-preview-container').addClass('device-tablet');
+                if (vp === 'mobile') $('#studio-preview-container').addClass('device-mobile');
+            });
+
+        $('#btn-studio-source')
+            .off('click')
+            .on('click', function () {
+                if (!studio.html) return;
+                $('#source-code-view').text(studio.html);
+                $('#modal-view-source').removeClass('dn');
+            });
+
+        $('#btn-studio-publish').off('click').on('click', studioPublish);
+        $('#btn-studio-copy')
+            .off('click')
+            .on('click', function () {
+                navigator.clipboard
+                    .writeText($('#studio-live-link').attr('href') || '')
+                    .then(function () {
+                        showToast('Live URL copied');
+                    });
+            });
+        $('#btn-studio-logout')
+            .off('click')
+            .on('click', function () {
+                $.ajax({
+                    url: 'api.php',
+                    method: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({ action: 'logout' }),
+                    success: function () {
+                        currentUser = null;
+                        renderNav();
+                        window.location.hash = '#/studio';
+                    }
+                });
+            });
+
+        // Drag-and-drop on the section list.
+        var $list = $('#studio-sections');
+        $list.off('dragstart').on('dragstart', 'li', function (e) {
+            studio.dragIndex = $(this).data('idx');
+            e.originalEvent.dataTransfer.effectAllowed = 'move';
+            $(this).addClass('dragging');
+        });
+        $list.off('dragend').on('dragend', 'li', function () {
+            $(this).removeClass('dragging');
+            studio.dragIndex = -1;
+        });
+        $list.off('dragover').on('dragover', 'li', function (e) {
+            e.preventDefault();
+            e.originalEvent.dataTransfer.dropEffect = 'move';
+        });
+        $list.off('drop').on('drop', 'li', function (e) {
+            e.preventDefault();
+            var to = $(this).data('idx');
+            if (studio.dragIndex >= 0 && studio.dragIndex !== to) {
+                studioMoveSection(studio.dragIndex, to);
+            }
+        });
+
+        // Keyboard reordering: focus handle, Alt+Arrow to move.
+        $list.off('keydown').on('keydown', 'li', function (e) {
+            var idx = $(this).data('idx');
+            if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                e.preventDefault();
+                var to = e.key === 'ArrowUp' ? idx - 1 : idx + 1;
+                if (to >= 0 && to < studio.document.modules.length) {
+                    studioMoveSection(idx, to);
+                }
+            }
+        });
+    }
+
+    function loadStudioRecipes() {
+        $.ajax({
+            url: 'api.php',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({ action: 'recipes-list' }),
+            success: function (res) {
+                if (!res.recipes) {
+                    $('#studio-recipes').html('<p class="f7 gray">No starting points.</p>');
+                    return;
+                }
+                var html = '';
+                res.recipes.forEach(function (r) {
+                    html +=
+                        '<button type="button" class="studio-recipe f7 link dim br2 ba bw1 ph2 pv1 mr1 mb1 bg-white dark-gray pointer" data-id="' +
+                        escapeHtml(r.id) +
+                        '">' +
+                        escapeHtml(r.name) +
+                        '</button>';
+                });
+                $('#studio-recipes').html(html);
+            },
+            error: function () {
+                $('#studio-recipes').html('<p class="f7 gray">Failed to load.</p>');
+            }
+        });
+    }
+
+    function pickStudioRecipe(id) {
+        studio.recipeId = id;
+        studio.content.description = studio.content.description || '';
+        // Mark selected recipe visually.
+        $('.studio-recipe')
+            .removeClass('bg-accent white border-accent')
+            .addClass('bg-white dark-gray');
+        $('.studio-recipe[data-id="' + id + '"]')
+            .removeClass('bg-white dark-gray')
+            .addClass('bg-accent white border-accent');
+        studioRender();
+    }
+
+    function studioRender() {
+        if (!studio.recipeId) {
+            studio.setStatus('Pick a starting point or describe your business.');
+            return;
+        }
+        studio.setStatus('Generating…');
+        var payload = $.extend({}, studio.content, { recipe_id: studio.recipeId });
+        // If we already have modules (reorder/toggle), send them back.
+        if (studio.document && studio.document.modules) {
+            payload.modules = studio.document.modules;
+        }
+        $.ajax({
+            url: 'api.php',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                action: 'recipe-render',
+                business: payload.business,
+                tagline: payload.tagline,
+                description: payload.description,
+                email: payload.email,
+                phone: payload.phone,
+                location: payload.location,
+                recipe_id: payload.recipe_id,
+                modules: payload.modules || undefined
+            }),
+            success: function (res) {
+                if (res.error) {
+                    studio.setStatus(res.error);
+                    return;
+                }
+                studio.document = res.document;
+                studio.html = res.html;
+                studio.recipe = res.recipe;
+                studioShowPreview(res.html);
+                studioRenderSections();
+                $('#studio-badge')
+                    .text(res.recipe ? res.recipe.name : 'Custom')
+                    .removeClass('gray')
+                    .addClass('green');
+                studio.setStatus('');
+            },
+            error: function () {
+                studio.setStatus('Generation failed. Check your connection.');
+            }
+        });
+    }
+
+    function studioShowPreview(html) {
+        var iframe = document.getElementById('studio-preview');
+        $('#studio-empty').addClass('dn');
+        iframe.classList.remove('dn');
+        iframe.srcdoc = html;
+        currentHtml = html;
+    }
+
+    function studioRenderSections() {
+        if (!studio.document || !studio.document.modules) return;
+        var html = '';
+        studio.document.modules.forEach(function (m, i) {
+            html +=
+                '<li class="studio-section flex items-center mb1 br2" data-idx="' +
+                i +
+                '" draggable="true" tabindex="0" role="listitem" aria-label="' +
+                escapeHtml(m.type) +
+                ', position ' +
+                (i + 1) +
+                ' of ' +
+                studio.document.modules.length +
+                '. Alt plus arrow keys to move.">' +
+                '<span class="studio-grip mr2" aria-hidden="true">≡</span>' +
+                '<span class="f6 fw5 dark-gray flex-auto truncate">' +
+                escapeHtml(studioModuleLabel(m.type)) +
+                '</span>' +
+                '<button type="button" class="studio-move f7 link dim br2 ba bw1 ph2 pv0 ml1 bg-white dark-gray pointer" data-dir="up" data-idx="' +
+                i +
+                '" ' +
+                (i === 0 ? 'disabled' : '') +
+                ' aria-label="Move ' +
+                escapeHtml(m.type) +
+                ' up">↑</button>' +
+                '<button type="button" class="studio-move f7 link dim br2 ba bw1 ph2 pv0 ml1 bg-white dark-gray pointer" data-dir="down" data-idx="' +
+                i +
+                '" ' +
+                (i === studio.document.modules.length - 1 ? 'disabled' : '') +
+                ' aria-label="Move ' +
+                escapeHtml(m.type) +
+                ' down">↓</button>' +
+                '</li>';
+        });
+        $('#studio-sections').html(html);
+        $('#studio-sections')
+            .off('click', '.studio-move')
+            .on('click', '.studio-move', function () {
+                var idx = $(this).data('idx');
+                var to = $(this).data('dir') === 'up' ? idx - 1 : idx + 1;
+                studioMoveSection(idx, to);
+            });
+    }
+
+    function studioModuleLabel(type) {
+        return type.charAt(0).toUpperCase() + type.slice(1);
+    }
+
+    function studioMoveSection(from, to) {
+        if (!studio.document || !studio.document.modules) return;
+        var mods = studio.document.modules;
+        if (to < 0 || to >= mods.length) return;
+        var moved = mods.splice(from, 1)[0];
+        mods.splice(to, 0, moved);
+        // Re-render through the authoritative pipeline with reordered modules.
+        studioRender();
+        setTimeout(function () {
+            var $li = $('#studio-sections li[data-idx="' + to + '"]');
+            $li.attr('aria-label', moved.type + ', position ' + (to + 1) + ' of ' + mods.length);
+            $li.focus();
+        }, 50);
+        studioLiveAnnounce(
+            studioModuleLabel(moved.type) +
+                ' moved to position ' +
+                (to + 1) +
+                ' of ' +
+                mods.length +
+                '.'
+        );
+    }
+
+    function studioLiveAnnounce(msg) {
+        var $l = $('#studio-live-region');
+        if (!$l.length) {
+            $l = $(
+                '<div id="studio-live-region" class="sr-only" aria-live="polite" role="status"></div>'
+            );
+            $('#app').append($l);
+        }
+        $l.text('');
+        setTimeout(function () {
+            $l.text(msg);
+        }, 30);
+    }
+
+    function studioPublish() {
+        if (!studio.recipeId || !studio.html) {
+            studio.setStatus('Generate a site first.');
+            return;
+        }
+        studio.setStatus('Publishing…');
+        $('#btn-studio-publish').prop('disabled', true).addClass('o-60');
+        $.ajax({
+            url: 'api.php',
+            method: 'POST',
+            contentType: 'application/json',
+            data: JSON.stringify({
+                action: 'recipe-publish',
+                recipe_id: studio.recipeId,
+                business: studio.content.business,
+                tagline: studio.content.tagline,
+                description: studio.content.description,
+                email: studio.content.email,
+                phone: studio.content.phone,
+                location: studio.content.location,
+                modules: studio.document ? studio.document.modules : undefined
+            }),
+            success: function (res) {
+                if (res.error) {
+                    studio.setStatus(res.error);
+                    if (res.error.indexOf('Upgrade') !== -1 || res.error.indexOf('limit') !== -1) {
+                        window.location.hash = '#/pricing';
+                    }
+                    return;
+                }
+                $('#studio-status').text('').removeClass('red gray');
+                $('#studio-live-link').attr('href', res.url).text(res.url);
+                $('#studio-live').removeClass('dn');
+                showToast('Site is live!');
+                studioLiveAnnounce('Site published. Live at ' + res.url);
+            },
+            error: function (xhr) {
+                if (xhr.status === 401) {
+                    $('#modal-register-prompt').removeClass('dn');
+                } else if (xhr.status === 402) {
+                    window.location.hash = '#/pricing';
+                } else {
+                    studio.setStatus('Publish failed.');
+                }
+            },
+            complete: function () {
+                $('#btn-studio-publish').prop('disabled', false).removeClass('o-60');
+            }
+        });
+    }
+
+    function studioSetStatus(msg) {
+        var cls = '';
+        if (msg !== '') {
+            cls = msg.indexOf('failed') !== -1 ? 'red' : 'gray';
+        }
+        $('#studio-status').text(msg).removeClass('green').addClass(cls);
+    }
+    // alias used above
+    studio.setStatus = studioSetStatus;
 
     // ── Views ────────────────────────────────────────────────────────────────
 
@@ -195,154 +642,6 @@
             error: function () {
                 $('#dashboard-list').html('<p class="f5 red lh-copy">Failed to load sites.</p>');
             }
-        });
-    }
-
-    function renderLanding() {
-        $('#app').html(
-            '<div class="overflow-y-auto flex-auto">' +
-                '<section class="hero-gradient white tc pa4 pa5-ns pt5-ns pb5-ns">' +
-                '<div class="center mw8">' +
-                '<p class="f7 f6-ns fw7 tracked-mega mb3 accent-glow lh-title">AI-POWERED WEB BUILDER FOR BUSINESS</p>' +
-                '<h1 class="f2 f1-m f-headline-l fw7 lh-title tracked-tight mb3 mb4-ns measure-wide center">Build a professional website in seconds</h1>' +
-                '<p class="f4 f3-ns mw7 center mb4 mb5-ns o-90 lh-copy measure">Describe your business. Valoric generates a polished, multi-section site — no code, no designer, no friction.</p>' +
-                '<div class="flex flex-wrap justify-center mb4">' +
-                '<button id="btn-cta-trial" class="f5 f4-ns link dim br-pill ba bw2 ph4 pv3 mr2 mb2 white bg-accent border-accent pointer fw6 lh-solid">Browse Recipes</button>' +
-                '<a href="#/pricing" class="f5 f4-ns link dim br-pill ba bw2 ph4 pv3 mb2 white border-white fw6 lh-solid">View Pricing</a>' +
-                '</div>' +
-                '<p class="f6 o-70 lh-copy">No credit card required. 3 free generations included.</p>' +
-                '</div></section>' +
-                '<section class="bg-near-white pa4 pa5-ns tc">' +
-                '<div class="center mw8">' +
-                '<div class="flex flex-wrap justify-center">' +
-                '<div class="w-100 w-33-ns ph3 mb3 mb0-ns"><p class="f1 fw7 black ma0 lh-title">5</p><p class="f5 gray mt1 mb0 lh-copy">Business archetypes</p></div>' +
-                '<div class="w-100 w-33-ns ph3 mb3 mb0-ns"><p class="f1 fw7 black ma0 lh-title">10</p><p class="f5 gray mt1 mb0 lh-copy">Section types</p></div>' +
-                '<div class="w-100 w-33-ns ph3 mb0"><p class="f1 fw7 black ma0 lh-title">&infin;</p><p class="f5 gray mt1 mb0 lh-copy">Deterministic variants</p></div>' +
-                '</div></div></section>' +
-                '<section class="bg-white pa4 pa5-ns">' +
-                '<div class="center mw8 tc mb4 mb5-ns">' +
-                '<p class="f7 f6-ns fw7 tracked gray mb2 lh-title">FEATURES</p>' +
-                '<h2 class="f2 f1-ns fw7 mb3 lh-title dark-gray">Everything you need to ship fast</h2>' +
-                '<p class="f5 f4-ns gray mw6 center lh-copy measure">From natural prompt to production-ready HTML in three deterministic steps.</p>' +
-                '</div>' +
-                '<div class="center mw8 flex flex-wrap nl3 nr3">' +
-                '<div class="w-100 w-50-ns ph3 mb4">' +
-                '<div class="feature-card pa4 br3 ba b--light-gray h-100">' +
-                '<div class="feature-icon mb3">AI</div>' +
-                '<h3 class="f4 fw6 mb2 lh-title dark-gray">LLM Generation</h3>' +
-                '<p class="f5 gray lh-copy measure">Plug in your OpenAI or Anthropic key for smart, context-aware content. Deterministic fallback works instantly without one.</p>' +
-                '</div></div>' +
-                '<div class="w-100 w-50-ns ph3 mb4">' +
-                '<div class="feature-card pa4 br3 ba b--light-gray h-100">' +
-                '<div class="feature-icon mb3">DE</div>' +
-                '<h3 class="f4 fw6 mb2 lh-title dark-gray">Design System</h3>' +
-                '<p class="f5 gray lh-copy measure">5 palettes, 4 tones, 3 hero styles — all mapped to a professional visual language. Every site looks intentional.</p>' +
-                '</div></div>' +
-                '<div class="w-100 w-50-ns ph3 mb4">' +
-                '<div class="feature-card pa4 br3 ba b--light-gray h-100">' +
-                '<div class="feature-icon mb3">PR</div>' +
-                '<h3 class="f4 fw6 mb2 lh-title dark-gray">Live Preview &amp; Export</h3>' +
-                '<p class="f5 gray lh-copy measure">Tweak business name, tagline, colors, and CTA — watch the preview update in real time. Export clean HTML anytime.</p>' +
-                '</div></div>' +
-                '<div class="w-100 w-50-ns ph3 mb4">' +
-                '<div class="feature-card pa4 br3 ba b--light-gray h-100">' +
-                '<div class="feature-icon mb3">BL</div>' +
-                '<h3 class="f4 fw6 mb2 lh-title dark-gray">Built-in Billing</h3>' +
-                '<p class="f5 gray lh-copy measure">Stripe-powered subscriptions with three tiers. Start free, scale to unlimited client sites as you grow.</p>' +
-                '</div></div>' +
-                '</div></section>' +
-                '<section class="bg-near-black white pa4 pa5-ns">' +
-                '<div class="center mw8 tc mb4 mb5-ns">' +
-                '<p class="f7 f6-ns fw7 tracked gray mb2 lh-title">HOW IT WORKS</p>' +
-                '<h2 class="f2 f1-ns fw7 mb3 lh-title">Three steps. That\'s it.</h2>' +
-                '</div>' +
-                '<div class="center mw8 flex flex-wrap nl3 nr3">' +
-                '<div class="w-100 w-33-ns ph3 mb4 tc">' +
-                '<div class="step-circle f3 fw7 mb3">1</div>' +
-                '<h3 class="f4 fw6 mb2 lh-title">Describe</h3>' +
-                '<p class="f5 gray lh-copy measure-narrow center">Pick your business type and write a short prompt — what you do, where, vibe.</p>' +
-                '</div>' +
-                '<div class="w-100 w-33-ns ph3 mb4 tc">' +
-                '<div class="step-circle f3 fw7 mb3">2</div>' +
-                '<h3 class="f4 fw6 mb2 lh-title">Generate</h3>' +
-                '<p class="f5 gray lh-copy measure-narrow center">Valoric builds a full multi-section site with hero, features, gallery, contact — tailored to your business.</p>' +
-                '</div>' +
-                '<div class="w-100 w-33-ns ph3 mb4 tc">' +
-                '<div class="step-circle f3 fw7 mb3">3</div>' +
-                '<h3 class="f4 fw6 mb2 lh-title">Ship</h3>' +
-                '<p class="f5 gray lh-copy measure-narrow center">Refine the details, preview live, then export production-ready HTML. Done.</p>' +
-                '</div>' +
-                '</div></section>' +
-                '<section class="bg-white pa4 pa5-ns">' +
-                '<div class="center mw8 tc mb4 mb5-ns">' +
-                '<p class="f7 f6-ns fw7 tracked gray mb2 lh-title">PRICING</p>' +
-                '<h2 class="f2 f1-ns fw7 mb3 lh-title dark-gray">Simple, transparent pricing</h2>' +
-                '<p class="f5 f4-ns gray mw6 center lh-copy measure">Start free. Upgrade when you\'re ready to scale.</p>' +
-                '</div>' +
-                '<div class="center mw8 flex flex-wrap justify-center nl2 nr2">' +
-                '<div class="w-100 w-50-m w-33-l ph2 mb4">' +
-                '<div class="pricing-card bg-near-white pa4 br3 ba b--light-gray tc h-100 flex flex-column justify-between">' +
-                '<div>' +
-                '<h3 class="f3 fw6 mb2 lh-title dark-gray">Starter</h3>' +
-                '<p class="f1 fw7 mb1 lh-title dark-gray">$9<span class="f5 gray">/mo</span></p>' +
-                '<p class="f6 gray mb4 lh-copy">3 saved sites</p>' +
-                '<ul class="list pl0 f5 lh-copy mb4 tc gray">' +
-                '<li class="mb2">All section types</li>' +
-                '<li class="mb2">Export HTML</li>' +
-                '<li class="mb2">All palettes &amp; tones</li>' +
-                '</ul>' +
-                '</div>' +
-                '<a href="#/pricing" class="f6 link dim br2 ba bw1 ph3 pv2 dark-gray border-dark-gray fw6 lh-solid">Choose Starter</a>' +
-                '</div></div>' +
-                '<div class="w-100 w-50-m w-33-l ph2 mb4">' +
-                '<div class="pricing-card bg-white pa4 br3 ba bw2 b--accent tc h-100 relative flex flex-column justify-between">' +
-                '<span class="popular-badge f7 fw7">POPULAR</span>' +
-                '<div>' +
-                '<h3 class="f3 fw6 mb2 lh-title dark-gray">Pro</h3>' +
-                '<p class="f1 fw7 mb1 lh-title dark-gray">$29<span class="f5 gray">/mo</span></p>' +
-                '<p class="f6 gray mb4 lh-copy">25 saved sites</p>' +
-                '<ul class="list pl0 f5 lh-copy mb4 tc gray">' +
-                '<li class="mb2">Priority LLM generation</li>' +
-                '<li class="mb2">All palettes &amp; tones</li>' +
-                '<li class="mb2">Save &amp; manage projects</li>' +
-                '</ul>' +
-                '</div>' +
-                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-accent white border-accent pointer fw6 lh-solid btn-subscribe" data-tier="pro">Choose Pro</button>' +
-                '</div></div>' +
-                '<div class="w-100 w-50-m w-33-l ph2 mb4">' +
-                '<div class="pricing-card bg-near-white pa4 br3 ba b--light-gray tc h-100 flex flex-column justify-between">' +
-                '<div>' +
-                '<h3 class="f3 fw6 mb2 lh-title dark-gray">Agency</h3>' +
-                '<p class="f1 fw7 mb1 lh-title dark-gray">$79<span class="f5 gray">/mo</span></p>' +
-                '<p class="f6 gray mb4 lh-copy">Unlimited sites</p>' +
-                '<ul class="list pl0 f5 lh-copy mb4 tc gray">' +
-                '<li class="mb2">White-label export</li>' +
-                '<li class="mb2">Custom branding</li>' +
-                '<li class="mb2">Priority support</li>' +
-                '</ul>' +
-                '</div>' +
-                '<button class="f6 link dim br2 ba bw1 ph3 pv2 w-100 bg-dark-gray white border-dark-gray pointer fw6 lh-solid btn-subscribe" data-tier="agency">Choose Agency</button>' +
-                '</div></div>' +
-                '</div></section>' +
-                '<section class="hero-gradient white pa4 pa5-ns tc">' +
-                '<div class="center mw7">' +
-                '<h2 class="f2 f1-ns fw7 mb3 lh-title">Ready to build your site?</h2>' +
-                '<p class="f4 o-90 mb4 lh-copy measure center">No credit card. No commitment. Fast deterministic results in seconds.</p>' +
-                '<button id="btn-cta-bottom" class="f5 f4-ns link dim br-pill ba bw2 ph4 pv3 white bg-accent border-accent pointer fw6 lh-solid">Start Free Trial</button>' +
-                '</div></section>' +
-                '<footer class="bg-near-black white pa4 tc">' +
-                '<div class="center mw8">' +
-                '<div class="flex items-center justify-center mb2">' +
-                '<span class="f3 fw7">V</span>' +
-                '<span class="f5 fw4 ml1 gray">Valoric Studio</span>' +
-                '</div>' +
-                '<p class="f6 o-60 lh-copy">&copy; 2026 Valoric. Built for speed and clarity.</p>' +
-                '</div></footer>' +
-                '</div>'
-        );
-
-        $('#btn-cta-trial, #btn-cta-bottom').on('click', function () {
-            window.location.hash = '#/recipes';
         });
     }
 

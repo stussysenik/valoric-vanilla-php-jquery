@@ -562,9 +562,20 @@ function renderRecipeToDocument(array $input): array
         return ['error' => 'Recipe not found'];
     }
 
-    $document = $catalog->fork($recipeId);
-    if (!$document) {
-        return ['error' => 'Failed to fork recipe'];
+    // Client may supply reordered/toggled modules (drag-and-drop). Reuse the
+    // recipe's theme/version; only the module order/visibility changes.
+    if (!empty($input['modules']) && is_array($input['modules'])) {
+        $document = [
+            'recipe_id' => $recipeId,
+            'version' => 1,
+            'theme' => $recipe['document']['theme'] ?? ['palette' => $recipe['palette'] ?? 'mono', 'tone' => 'professional'],
+            'modules' => array_values(array_filter($input['modules'], fn($m) => is_array($m) && !empty($m['type']))),
+        ];
+    } else {
+        $document = $catalog->fork($recipeId);
+        if (!$document) {
+            return ['error' => 'Failed to fork recipe'];
+        }
     }
 
     $description = $input['description'] ?? '';
