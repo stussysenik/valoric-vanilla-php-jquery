@@ -59,6 +59,7 @@ Verification: 293 PHPUnit tests (1013 assertions), clean ESLint/Prettier on `app
 
 5. **Generative UI spec (`valoric-generative-ui`)**: The UI was static/dummy — nothing felt alive. Wrote a spec that grills the thesis (who precisely, why generative over blank canvas, where drag-and-drop fits, what "dynamic" means) and defines the replacement: generative entry → live framed preview (<300ms updates) → drag-and-drop refinement (keyboard-operable) → one-action publish. WCAG 2.1 AA non-negotiable. Built spec-first per the spec→implement workflow.
 6. **Deploy script**: `bin/deploy.sh` — one-command push (app/volumes/secrets/deploy/verify), encapsulates the runbook.
+7. **Generative studio (built)**: Implemented the spec as the home screen. One screen: description + recipe chips → live framed preview (the hero) → drag-and-drop section reorder (pointer + Alt+Arrow keyboard, aria-live) → section toggle → one-action publish. Backend recipe-render accepts optional modules so reorder/toggle re-render through the authoritative pipeline. Removed 147 lines dead landing code. Verified: reorder→live-site order, toggle→section removed, publish-with-modules→live URL. ESLint/Prettier clean.
 
 Verification: 293 PHPUnit tests (1013 assertions), clean ESLint/Prettier, Docker image builds, full publish flow proven through real nginx, agent evals now traceable via Logger.
 
