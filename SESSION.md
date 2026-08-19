@@ -44,3 +44,33 @@ Actions:
 3. **Agent Architecture Spec (`AGENTS.md`)**: Formulated full documentation of headless execution, deterministic evaluation loops, and quality gates.
 4. **Spotless Design System Elevation**: Implemented glassmorphic header, tactile brand monogram icon with radial glow, optimized Apple System & Geist typographic tracking, and razor-sharp borders.
 5. **4-Tier Autonomous Verification**: Validated 100% pass rate across Agent Headless Evals (8/8), Vitest UI tests (17/17), PHPUnit tests (156/156), ESLint, Prettier, and PHP_CodeSniffer PSR-12.
+
+## 2026-08-19: Session B — Publish Loop, Deploy Hardening, Observability Backbone
+
+Intent: Close the core value loop (recipe → live URL), make it survive a real production deploy, and give the agentic system an observability backbone so autonomous decisions are traceable. User directive: fewest LOC + fewest semantic commits; text-the-user-reads is the experience; drag-and-drop is the core interaction paradigm going forward; build toward sellable → $10k MRR.
+
+Actions:
+1. **Publish loop (`feat(publish)`)**: Added `recipe-publish` handler reusing the render pipeline via shared `renderRecipeToDocument()`; gated on tier limit (402 → pricing = the sell moment) and auth (401 → register modal = try-before-buy). Added "Publish to live URL" button to catalog preview with copy-to-clipboard. Added `RecipePublishApiTest` (HTTP-level, isolated SQLite via `DB_PATH` env): proves 401 gate, full publish→URL→file→live-site-through-nginx, and 402 tier limit.
+2. **Deploy hardening (`fix(deploy)`)**: nginx got a `/sites/{subdomain}` static-HTML location (prod was serving the SPA for published sites); fly.toml points `APP_DOMAIN`/`SITES_PATH`/`DB_PATH` at the persistent volume (sites/DB survive deploys, `APP_SECRET` no longer hardcoded — set via `fly secrets`); router.php resolves sites from `SITES_PATH` and base domains from `APP_DOMAIN`. Verified by building the real Docker image and running the full register→publish→nginx-serve→persist flow in a container.
+3. **Observability backbone (`feat(logging)`)**: Added `Valoric\Logger` — structured JSON-line logging with correlation context (`with()`), channels, and timed operations (`time()`). Emits to stderr so stdout stays machine-readable. Wired into the agent eval loop: every autonomous check now logs what it saw, decided, and how long it took (8/8 traceable). This makes the agentic system verifiable, not blind.
+4. **Deploy runbook**: Wrote `docs/adr/012-deploy-runbook.md` — exact steps to push to `valoric.fly.dev`.
+
+Verification: 293 PHPUnit tests (1013 assertions), clean ESLint/Prettier on `app.js`, Docker image builds, full publish flow proven through real nginx.
+
+Notes for next session:
+- **Drag-and-drop is the core interaction paradigm** — the #1 product direction to build toward.
+- **Rationalize + core polish** was the agreed next increment (trim premature modules → polish the recipe→publish→live loop), but the drag-and-drop directive may reshape sequencing.
+- SQLite is not the bottleneck for a long time (write-lock concurrency only matters at high concurrency; revenue will fund migration before then).
+
+## 2026-08-19: Session A — Backend Publishing, Router Subdomain Serving & Stripe Webhooks
+
+Intent: Implement Session A backend deliverables: `stripe_events` idempotency table in `src/Database.php`, `Site.php` publishing lifecycle with static HTML compilation & versioning, API handlers in `public/api.php` (`project-publish`, `project-unpublish`, `site-get`, `site-list`, `site-update`, `stripe-webhook`), `public/router.php` hosted site subdomain/path routing with SPA fallback and isolated CSP headers, and Stripe subscription webhook synchronization with user tier management.
+
+Actions:
+1. **Database Schema**: Added `stripe_events` table with `idx_stripe_events_event_id` index in `src/Database.php` for idempotent Stripe event tracking.
+2. **Site Model (`src/Site.php`)**: Added high-level `publish()`, `unpublish()`, `writeSiteFiles()`, `getUrl()`, `generateSubdomain()`, and `countActive()` methods.
+3. **Tier Quota Logic (`src/Project.php`)**: Added `canPublish(int $userId, int $workspaceId)` and `getUserTier(int $userId)` honoring Starter (3 sites), Pro (25 sites), and Agency (unlimited) tiers.
+4. **Stripe Webhook & Billing (`src/Billing.php`)**: Implemented `handleWebhook()`, `isEventProcessed()`, `recordEvent()`, and `processEvent()` to upgrade user tier on `checkout.session.completed`, update on `customer.subscription.updated`, and downgrade to Starter on `customer.subscription.deleted`.
+5. **API Endpoints (`public/api.php`)**: Connected `project-publish`, `project-unpublish`, `site-get`, `site-list`, `site-update`, and `stripe-webhook` routes with CSRF validation, rate limiting, and structured error responses.
+6. **Hosted Site Router (`public/router.php`)**: Enabled `/sites/{subdomain}` paths and `{subdomain}.valoric.io` / `{subdomain}.localhost` host resolution with isolated CSP headers and SPA fallback.
+7. **4-Tier Autonomous Verification**: Validated 100% pass rate across 290 PHPUnit tests (997 assertions), 17 Vitest UI tests, Agent Headless Evals (8/8), and clean ESLint / PHP_CodeSniffer checks.
