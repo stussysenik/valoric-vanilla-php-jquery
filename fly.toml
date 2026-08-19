@@ -5,7 +5,11 @@ primary_region = "iad"
 
 [env]
   APP_ENV = "production"
-  APP_SECRET = "bdb4bf5c0041b0848a372d2a5584117548da62052b6c3e6d060eaacce01f5b84"
+  # APP_SECRET is set via `fly secrets set APP_SECRET=...` (never hardcoded).
+  # APP_DOMAIN is set via `fly secrets set APP_DOMAIN=valoric.fly.dev`.
+  APP_DOMAIN = "valoric.fly.dev"
+  SITES_PATH = "/app/data/sites"
+  DB_PATH = "/app/data/valoric.sqlite"
 
 [http_service]
   internal_port = 8080
