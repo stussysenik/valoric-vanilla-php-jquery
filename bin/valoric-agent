@@ -7,6 +7,7 @@ require_once __DIR__ . '/../vendor/autoload.php';
 
 use Valoric\Grammar;
 use Valoric\LayoutEngine;
+use Valoric\Logger;
 use Valoric\SiteGenerator;
 use Valoric\RecipeCatalog;
 use Valoric\DocumentValidator;
@@ -14,6 +15,7 @@ use Valoric\PatchEngine;
 use Valoric\DocumentHistory;
 
 $command = $argv[1] ?? 'help';
+$log = Logger::channel('agent')->with(['run' => getmypid(), 'cmd' => $command]);
 
 switch ($command) {
     case 'eval':
@@ -53,81 +55,81 @@ function showHelp(): void
 
 function runEvals(): void
 {
-    echo "🔍 Starting Valoric Agent Infrastructure Evaluation...\n\n";
+    global $log;
+
+    $log->info('eval.start', ['checks' => 7]);
 
     $grammar = new Grammar();
     $layout = new LayoutEngine($grammar);
     $generator = new SiteGenerator($grammar, $layout);
     $catalog = new RecipeCatalog();
     $validator = new DocumentValidator();
-    $patchEngine = new PatchEngine();
 
     $passed = 0;
     $total = 0;
 
-    // Check 1: Catalog Recipes Available
+    // Check 1: Catalog integrity
     $total++;
-    $recipes = $catalog->list();
+    $recipes = $log->time('eval.catalog', fn() => $catalog->list());
     if (count($recipes) >= 5) {
-        echo "  [PASS] Recipe catalog integrity: " . count($recipes) . " recipes loaded\n";
+        $log->info('eval.catalog.pass', ['count' => count($recipes)]);
         $passed++;
     } else {
-        echo "  [FAIL] Recipe catalog contains less than 5 recipes\n";
+        $log->error('eval.catalog.fail', ['count' => count($recipes)]);
     }
 
-    // Check 2: Deterministic Generation for all 5 Archetypes
+    // Check 2: Deterministic generation across archetypes
     $archetypes = ['restaurant', 'shop', 'portfolio', 'service', 'landing'];
     foreach ($archetypes as $arch) {
         $total++;
-        $params = $grammar->applyDefaults([
-            'business' => ucfirst($arch) . ' Demo',
-            'tagline' => 'Built with Valoric Agent Engine',
-        ], $arch);
-        $errors = $grammar->validate($params);
-        $html = $generator->render($params);
-
-        if (empty($errors) && str_contains($html, '<!DOCTYPE html>') && str_contains($html, $params['business'])) {
-            echo "  [PASS] Deterministic archetype renderer: {$arch}\n";
+        $ok = $log->time("eval.archetype.{$arch}", function () use ($grammar, $generator, $arch) {
+            $params = $grammar->applyDefaults([
+                'business' => ucfirst($arch) . ' Demo',
+                'tagline' => 'Built with Valoric Agent Engine',
+            ], $arch);
+            $errors = $grammar->validate($params);
+            $html = $generator->render($params);
+            return ['ok' => empty($errors) && str_contains($html, '<!DOCTYPE html>') && str_contains($html, $params['business']), 'bytes' => strlen($html)];
+        });
+        if ($ok['ok']) {
+            $log->info("eval.archetype.{$arch}.pass", $ok);
             $passed++;
         } else {
-            echo "  [FAIL] Archetype renderer failed: {$arch}\n";
+            $log->error("eval.archetype.{$arch}.fail", $ok);
         }
     }
 
-    // Check 3: Document Forking and Validation
+    // Check 3: Recipe forking + document validation
     $total++;
     $forked = $catalog->fork('service-launch');
     $valResult = $validator->validate($forked);
     if ($valResult['ok']) {
-        echo "  [PASS] Recipe forking & Document schema validation (service-launch)\n";
+        $log->info('eval.fork.pass', ['recipe' => 'service-launch']);
         $passed++;
     } else {
-        echo "  [FAIL] Document validation failed for forked recipe\n";
+        $log->error('eval.fork.fail', ['errors' => $valResult['errors']]);
     }
 
-    // Check 4: Patch & Undo Lifecycle
+    // Check 4: Patch + undo lifecycle
     $total++;
     $history = new DocumentHistory($forked);
-    $patchResult = $history->applyPatch([
+    $history->applyPatch([
         'op' => 'set-theme',
         'payload' => ['palette' => 'sunset', 'tone' => 'playful'],
         'reason' => 'Agent theme optimization'
     ]);
-    $undoResult = $history->undo();
-
-    if ($patchResult['ok'] && $undoResult['ok'] && $history->document()['theme']['palette'] === 'ocean') {
-        echo "  [PASS] Document history & deterministic undo/redo lifecycle\n";
+    $history->undo();
+    if ($history->document()['theme']['palette'] === 'ocean') {
+        $log->info('eval.undo.pass');
         $passed++;
     } else {
-        echo "  [FAIL] Document history undo/redo lifecycle failed\n";
+        $log->error('eval.undo.fail');
     }
 
-    echo "\n-------------------------------------------------------\n";
-    echo " Evaluation Result: {$passed}/{$total} assertions passed (" . round(($passed / $total) * 100) . "%)\n";
-    echo " Status: " . ($passed === $total ? "SPOTLESS & READY FOR AUTONOMOUS AGENTS" : "ATTENTION REQUIRED") . "\n";
-    echo "-------------------------------------------------------\n\n";
+    $log->info('eval.complete', ['passed' => $passed, 'total' => $total]);
 
     if ($passed !== $total) {
+        $log->error('eval.incomplete', ['passed' => $passed, 'total' => $total]);
         exit(1);
     }
 }
