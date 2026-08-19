@@ -57,10 +57,17 @@ Actions:
 
 Verification: 293 PHPUnit tests (1013 assertions), clean ESLint/Prettier on `app.js`, Docker image builds, full publish flow proven through real nginx.
 
+5. **Generative UI spec (`valoric-generative-ui`)**: The UI was static/dummy — nothing felt alive. Wrote a spec that grills the thesis (who precisely, why generative over blank canvas, where drag-and-drop fits, what "dynamic" means) and defines the replacement: generative entry → live framed preview (<300ms updates) → drag-and-drop refinement (keyboard-operable) → one-action publish. WCAG 2.1 AA non-negotiable. Built spec-first per the spec→implement workflow.
+6. **Deploy script**: `bin/deploy.sh` — one-command push (app/volumes/secrets/deploy/verify), encapsulates the runbook.
+
+Verification: 293 PHPUnit tests (1013 assertions), clean ESLint/Prettier, Docker image builds, full publish flow proven through real nginx, agent evals now traceable via Logger.
+
 Notes for next session:
-- **Drag-and-drop is the core interaction paradigm** — the #1 product direction to build toward.
-- **Rationalize + core polish** was the agreed next increment (trim premature modules → polish the recipe→publish→live loop), but the drag-and-drop directive may reshape sequencing.
+- **Drag-and-drop is the core interaction paradigm** — the #1 product direction.
+- **Generative UI spec** (`openspec/changes/valoric-generative-ui`) is the agreed next build. Start by grilling the thesis in the proposal before writing UI code.
+- **"Push live now"** was chosen but blocked: `flyctl auth login` not done. Run it, then `./bin/deploy.sh`. Stripe keys optional (billing disabled without them).
 - SQLite is not the bottleneck for a long time (write-lock concurrency only matters at high concurrency; revenue will fund migration before then).
+- Token discipline: target 150–200k/session; build context like humans do — readable sentences, strings over structure, minimal cache spend.
 
 ## 2026-08-19: Session A — Backend Publishing, Router Subdomain Serving & Stripe Webhooks
 
