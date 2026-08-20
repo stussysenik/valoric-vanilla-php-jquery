@@ -607,7 +607,11 @@ final class Phase4DataModelTest extends TestCase
         $vNum1 = $this->site->incrementVersion($siteId); // 1
         $vId1 = SiteVersion::generateId();
         $this->siteVersion->create(
-            $vId1, $siteId, $vNum1, $buildId1, "sites/{$siteId}/v1/",
+            $vId1,
+            $siteId,
+            $vNum1,
+            $buildId1,
+            "sites/{$siteId}/v1/",
             ['entry' => 'index.html', 'files' => []],
             $ctx['user_id']
         );
@@ -617,7 +621,11 @@ final class Phase4DataModelTest extends TestCase
         $vNum2 = $this->site->incrementVersion($siteId); // 2
         $vId2 = SiteVersion::generateId();
         $this->siteVersion->create(
-            $vId2, $siteId, $vNum2, $buildId2, "sites/{$siteId}/v2/",
+            $vId2,
+            $siteId,
+            $vNum2,
+            $buildId2,
+            "sites/{$siteId}/v2/",
             ['entry' => 'index.html', 'files' => [['path' => 'new.js', 'size' => 100, 'hash' => 'sha256-new']]],
             $ctx['user_id']
         );

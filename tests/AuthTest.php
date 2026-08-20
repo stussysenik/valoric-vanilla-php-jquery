@@ -23,7 +23,7 @@ class AuthTest extends TestCase
             stripe_customer_id TEXT,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )');
-        
+
         $this->auth = new Auth();
     }
 

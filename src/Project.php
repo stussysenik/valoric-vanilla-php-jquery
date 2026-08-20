@@ -38,23 +38,40 @@ class Project
     }
 
     /**
+     * Get user tier.
+     */
+    public function getUserTier(int $userId): string
+    {
+        $stmt = $this->db->prepare('SELECT tier FROM users WHERE id = ?');
+        $stmt->execute([$userId]);
+        $tier = $stmt->fetchColumn();
+        return is_string($tier) ? $tier : 'starter';
+    }
+
+    /**
      * Check whether a workspace can create more projects (tier limit).
      */
     public function canCreate(int $userId): bool
     {
-        $stmt = $this->db->prepare('SELECT tier FROM users WHERE id = ?');
-        $stmt->execute([$userId]);
-        $user = $stmt->fetch();
-        if (!$user) {
-            return false;
-        }
-        $limit = self::TIER_LIMITS[$user['tier']] ?? 3;
+        $tier = $this->getUserTier($userId);
+        $limit = self::TIER_LIMITS[$tier] ?? 3;
         $workspace = new Workspace();
         $ws = $workspace->getDefaultForUser($userId);
         if ($ws === null) {
             return true; // no workspace yet, will create one
         }
         return $this->countInWorkspace((int) $ws['id']) < $limit;
+    }
+
+    /**
+     * Check whether a workspace can publish more sites (tier limit).
+     */
+    public function canPublish(int $userId, int $workspaceId): bool
+    {
+        $tier = $this->getUserTier($userId);
+        $limit = self::TIER_LIMITS[$tier] ?? 3;
+        $site = new Site();
+        return $site->countActiveInWorkspace($workspaceId) < $limit;
     }
 
     /**

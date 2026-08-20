@@ -71,11 +71,99 @@ class Billing
 
         try {
             $event = Webhook::constructEvent($payload, $sigHeader, $secret);
+            return [
+                'id' => $event->id,
+                'type' => $event->type,
+                'data' => $event->data->toArray(),
+            ];
         } catch (\Exception $e) {
             return null;
         }
+    }
 
-        return ['type' => $event->type, 'data' => $event->data->toArray()];
+    public function isEventProcessed(string $eventId): bool
+    {
+        $db = Database::connection();
+        $stmt = $db->prepare('SELECT id FROM stripe_events WHERE event_id = ?');
+        $stmt->execute([$eventId]);
+        return (bool) $stmt->fetch();
+    }
+
+    public function recordEvent(string $eventId, string $type, array $payload): bool
+    {
+        $db = Database::connection();
+        $stmt = $db->prepare(
+            'INSERT INTO stripe_events (event_id, type, payload_json, processed_at) VALUES (?, ?, ?, ?)'
+        );
+        return $stmt->execute([$eventId, $type, json_encode($payload), time()]);
+    }
+
+    public function processEvent(array $event): array
+    {
+        $type = $event['type'] ?? '';
+        $data = $event['data']['object'] ?? ($event['data'] ?? []);
+        $eventId = $event['id'] ?? ($data['id'] ?? null);
+
+        if ($eventId && $this->isEventProcessed($eventId)) {
+            return ['status' => 'already_processed', 'event_id' => $eventId];
+        }
+
+        $db = Database::connection();
+        $updated = false;
+
+        switch ($type) {
+            case 'checkout.session.completed':
+                $customerEmail = $data['customer_email'] ?? $data['customer_details']['email'] ?? null;
+                $customerId = $data['customer'] ?? null;
+                $clientRef = $data['client_reference_id'] ?? null;
+                $tier = $data['metadata']['tier'] ?? 'pro';
+
+                if ($clientRef && is_numeric($clientRef)) {
+                    $stmt = $db->prepare('UPDATE users SET tier = ?, stripe_customer_id = COALESCE(?, stripe_customer_id) WHERE id = ?');
+                    $stmt->execute([$tier, $customerId, (int) $clientRef]);
+                    $updated = true;
+                } elseif ($customerEmail) {
+                    $stmt = $db->prepare('UPDATE users SET tier = ?, stripe_customer_id = COALESCE(?, stripe_customer_id) WHERE email = ?');
+                    $stmt->execute([$tier, $customerId, $customerEmail]);
+                    $updated = true;
+                } elseif ($customerId) {
+                    $stmt = $db->prepare('UPDATE users SET tier = ? WHERE stripe_customer_id = ?');
+                    $stmt->execute([$tier, $customerId]);
+                    $updated = true;
+                }
+                break;
+
+            case 'customer.subscription.updated':
+                $customerId = $data['customer'] ?? null;
+                $priceId = $data['items']['data'][0]['price']['id'] ?? null;
+                $tier = $priceId ? ($this->tierFromPrice($priceId) ?? 'pro') : 'pro';
+                if ($customerId) {
+                    $stmt = $db->prepare('UPDATE users SET tier = ? WHERE stripe_customer_id = ?');
+                    $stmt->execute([$tier, $customerId]);
+                    $updated = true;
+                }
+                break;
+
+            case 'customer.subscription.deleted':
+                $customerId = $data['customer'] ?? null;
+                if ($customerId) {
+                    $stmt = $db->prepare('UPDATE users SET tier = "starter" WHERE stripe_customer_id = ?');
+                    $stmt->execute([$customerId]);
+                    $updated = true;
+                }
+                break;
+        }
+
+        if ($eventId) {
+            $this->recordEvent($eventId, $type, $event);
+        }
+
+        return ['status' => 'success', 'type' => $type, 'updated' => $updated];
+    }
+
+    public function priceIdToTier(string $priceId): ?string
+    {
+        return $this->tierFromPrice($priceId);
     }
 
     public function tierFromPrice(string $priceId): ?string

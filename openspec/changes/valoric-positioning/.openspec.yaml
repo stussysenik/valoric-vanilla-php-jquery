@@ -1,0 +1,30 @@
+schema: openspec-change
+id: valoric-positioning
+title: Valoric Positioning — What We Sell, To Whom, And Why Now
+status: draft
+created: 2026-08-18
+requires: []
+replaces: []
+depends_on: []
+tags: [positioning, messaging, ux, product-strategy]
+---
+
+# Valoric Positioning
+
+Defines the product positioning, customer segments, and observable requirements for messaging, UX, and output quality.
+
+## Change Type
+
+Product strategy — no code changes required initially. This change constrains all future feature specs.
+
+## Scope
+
+- What Valoric sells and to whom
+- Why customers pay and what they're comparing against
+- Observable requirements for landing page, recipe gallery, generation speed, output quality, export parity, and pricing clarity
+
+## Out of Scope
+
+- New features (this change describes what existing features must communicate)
+- Pricing changes (pricing is already defined in valoric-ship)
+- Technical architecture (already defined in valoric-kernel and valoric-ship)
